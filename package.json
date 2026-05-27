@@ -12,6 +12,8 @@
     "test": "jest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
+    "prisma:migrate:docker": "docker compose exec api npx prisma migrate dev",
+    "prisma:deploy:docker": "docker compose exec api npx prisma migrate deploy",
     "prisma:studio": "prisma studio"
   },
   "dependencies": {

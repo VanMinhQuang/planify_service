@@ -56,6 +56,21 @@ npm run prisma:migrate
 npm run start:dev
 ```
 
+When running Prisma from Windows/host Node, `.env` must use `localhost`:
+
+```text
+DATABASE_URL=postgresql://postgres:password@localhost:5432/planify?schema=public
+```
+
+When running Prisma inside Docker, use:
+
+```bash
+npm run prisma:migrate:docker
+```
+
+Docker uses `.env.docker`, where `DATABASE_URL` must use the Compose service
+name `postgres`.
+
 The API is served under `/api/v1`.
 
 Swagger is available at `/docs` when `SWAGGER_ENABLED=true`.
