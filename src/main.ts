@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
@@ -18,6 +19,21 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  if (config.get<string>('SWAGGER_ENABLED') !== 'false') {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Planify Backend API')
+      .setDescription('REST API for the Planify Flutter app.')
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .build();
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
+      },
+    });
+  }
 
   await app.listen(config.get<number>('PORT') ?? 3000);
 }
