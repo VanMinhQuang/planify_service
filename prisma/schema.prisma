@@ -1,0 +1,198 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanCategory {
+  TRAVEL
+  EVENT
+  WORK
+  PERSONAL
+}
+
+enum PlanMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum UploadedFileKind {
+  AVATAR
+  PLAN_COVER
+}
+
+model User {
+  id                       String                   @id @default(uuid())
+  googleSub                String                   @unique @map("google_sub")
+  name                     String
+  email                    String                   @unique
+  avatarUrl                String?                  @map("avatar_url")
+  refreshTokenHash         String?                  @map("refresh_token_hash")
+  createdAt                DateTime                 @default(now()) @map("created_at")
+  updatedAt                DateTime                 @updatedAt @map("updated_at")
+  ownedPlans               Plan[]                   @relation("OwnedPlans")
+  memberships              PlanMember[]
+  tasksCreated             Task[]                   @relation("TasksCreated")
+  tasksAssigned            Task[]                   @relation("TasksAssigned")
+  notes                    Note[]
+  activities               Activity[]
+  deviceTokens             DeviceToken[]
+  notifications            Notification[]
+  notificationPreferences  NotificationPreference?
+  uploadedFiles            UploadedFile[]
+
+  @@map("users")
+}
+
+model Plan {
+  id            String        @id @default(uuid())
+  title         String
+  description   String?
+  category      PlanCategory
+  coverImageUrl String?       @map("cover_image_url")
+  startDate     DateTime      @map("start_date")
+  endDate       DateTime      @map("end_date")
+  ownerId       String        @map("owner_id")
+  owner         User          @relation("OwnedPlans", fields: [ownerId], references: [id], onDelete: Cascade)
+  isArchived    Boolean       @default(false) @map("is_archived")
+  reminderSentAt DateTime?    @map("reminder_sent_at")
+  deletedAt     DateTime?     @map("deleted_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+  members       PlanMember[]
+  tasks         Task[]
+  notes         Note[]
+  activities    Activity[]
+  inviteCodes   InviteCode[]
+  uploadedFiles UploadedFile[]
+
+  @@index([ownerId, startDate])
+  @@index([startDate, isArchived])
+  @@map("plans")
+}
+
+model PlanMember {
+  id        String         @id @default(uuid())
+  planId    String         @map("plan_id")
+  userId    String         @map("user_id")
+  role      PlanMemberRole @default(MEMBER)
+  joinedAt  DateTime       @default(now()) @map("joined_at")
+  plan      Plan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@index([userId, planId])
+  @@map("plan_members")
+}
+
+model Task {
+  id         String    @id @default(uuid())
+  planId     String    @map("plan_id")
+  title      String
+  isDone     Boolean   @default(false) @map("is_done")
+  assignedTo String?   @map("assigned_to")
+  dueDate    DateTime? @map("due_date")
+  createdBy  String    @map("created_by")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  plan       Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator    User      @relation("TasksCreated", fields: [createdBy], references: [id])
+  assignee   User?     @relation("TasksAssigned", fields: [assignedTo], references: [id])
+
+  @@index([planId, isDone, createdAt])
+  @@map("tasks")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  planId    String   @map("plan_id")
+  content   String
+  createdBy String   @map("created_by")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator   User     @relation(fields: [createdBy], references: [id])
+
+  @@index([planId, createdAt])
+  @@map("notes")
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  planId      String   @map("plan_id")
+  action      String
+  userId      String   @map("user_id")
+  targetTitle String?  @map("target_title")
+  createdAt   DateTime @default(now()) @map("created_at")
+  plan        Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([planId, createdAt])
+  @@map("activities")
+}
+
+model InviteCode {
+  id        String    @id @default(uuid())
+  code      String    @unique
+  planId    String    @map("plan_id")
+  createdBy String    @map("created_by")
+  expiresAt DateTime? @map("expires_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("invite_codes")
+}
+
+model NotificationPreference {
+  id                  String  @id @default(uuid())
+  userId              String  @unique @map("user_id")
+  planReminders       Boolean @default(true) @map("plan_reminders")
+  collaborationAlerts Boolean @default(true) @map("collaboration_alerts")
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("device_tokens")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+model UploadedFile {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  planId     String?          @map("plan_id")
+  kind       UploadedFileKind
+  objectPath String           @map("object_path")
+  publicUrl  String           @map("public_url")
+  sizeBytes  Int?             @map("size_bytes")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       Plan?            @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("uploaded_files")
+}
