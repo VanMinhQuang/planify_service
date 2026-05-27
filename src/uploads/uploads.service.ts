@@ -1,3 +1,4 @@
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { UploadedFileKind } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -15,53 +16,64 @@ export class UploadsService {
     private readonly realtime: RealtimeService,
   ) {}
 
-  async firebasePath(
+  async r2Upload(
     userId: string,
-    input: { kind: UploadedFileKind; planId?: string; fileName: string },
-    config: { bucket: string },
-  ) {
-    if (input.kind === UploadedFileKind.PLAN_COVER) {
-      if (!input.planId) {
-        throw new BadRequestException('planId is required for plan covers');
-      }
-      await this.membership.ensureMember(input.planId, userId);
-    }
-
-    const safeName = input.fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const objectPath =
-      input.kind === UploadedFileKind.AVATAR
-        ? `users/${userId}/avatar/${randomUUID()}-${safeName}`
-        : `plans/${input.planId}/cover/${randomUUID()}-${safeName}`;
-
-    return {
-      bucket: config.bucket,
-      objectPath,
-      maxSizeBytes: 5 * 1024 * 1024,
-    };
-  }
-
-  async complete(
-    userId: string,
-    input: {
-      kind: UploadedFileKind;
-      objectPath: string;
-      publicUrl: string;
-      planId?: string;
-      sizeBytes?: number;
+    input: { kind: UploadedFileKind; planId?: string },
+    file: Express.Multer.File,
+    config: {
+      accountId: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      bucket: string;
+      publicBaseUrl: string;
+      endpoint?: string;
     },
   ) {
-    if (input.sizeBytes && input.sizeBytes > 5 * 1024 * 1024) {
-      throw new BadRequestException('Uploads must be 5MB or smaller');
+    this.assertImageUpload(file);
+    await this.ensureUploadPermission(userId, input);
+
+    if (
+      !config.accountId ||
+      !config.accessKeyId ||
+      !config.secretAccessKey ||
+      !config.bucket ||
+      !config.publicBaseUrl
+    ) {
+      throw new BadRequestException('R2 storage is not configured');
     }
 
-    if (input.kind === UploadedFileKind.PLAN_COVER) {
-      if (!input.planId) {
-        throw new BadRequestException('planId is required for plan covers');
-      }
-      await this.membership.ensureMember(input.planId, userId);
-    }
+    const objectPath = this.buildObjectPath(userId, input, file.originalname);
+    const client = new S3Client({
+      region: 'auto',
+      endpoint:
+        config.endpoint ??
+        `https://${config.accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      },
+      forcePathStyle: true,
+    });
 
-    return this.recordUpload(userId, input);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: objectPath,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+        ContentLength: file.size,
+        CacheControl: 'public, max-age=31536000',
+      }),
+    );
+
+    const publicUrl = `${config.publicBaseUrl.replace(/\/$/, '')}/${objectPath}`;
+    return this.recordUpload(userId, {
+      kind: input.kind,
+      planId: input.planId,
+      objectPath,
+      publicUrl,
+      sizeBytes: file.size,
+    });
   }
 
   async iisUpload(
@@ -70,26 +82,10 @@ export class UploadsService {
     file: Express.Multer.File,
     config: { uploadRoot: string; publicBaseUrl: string },
   ) {
-    if (file.size > 5 * 1024 * 1024) {
-      throw new BadRequestException('Uploads must be 5MB or smaller');
-    }
+    this.assertImageUpload(file);
+    await this.ensureUploadPermission(userId, input);
 
-    if (!file.mimetype.startsWith('image/')) {
-      throw new BadRequestException('Only image uploads are supported');
-    }
-
-    if (input.kind === UploadedFileKind.PLAN_COVER) {
-      if (!input.planId) {
-        throw new BadRequestException('planId is required for plan covers');
-      }
-      await this.membership.ensureMember(input.planId, userId);
-    }
-
-    const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const objectPath =
-      input.kind === UploadedFileKind.AVATAR
-        ? `users/${userId}/avatar/${randomUUID()}-${safeName}`
-        : `plans/${input.planId}/cover/${randomUUID()}-${safeName}`;
+    const objectPath = this.buildObjectPath(userId, input, file.originalname);
     const fullPath = join(config.uploadRoot, ...objectPath.split('/'));
 
     await mkdir(dirname(fullPath), { recursive: true });
@@ -103,6 +99,42 @@ export class UploadsService {
       publicUrl,
       sizeBytes: file.size,
     });
+  }
+
+  private assertImageUpload(file: Express.Multer.File) {
+    if (file.size > 5 * 1024 * 1024) {
+      throw new BadRequestException('Uploads must be 5MB or smaller');
+    }
+
+    if (!file.mimetype.startsWith('image/')) {
+      throw new BadRequestException('Only image uploads are supported');
+    }
+  }
+
+  private async ensureUploadPermission(
+    userId: string,
+    input: { kind: UploadedFileKind; planId?: string },
+  ) {
+    if (input.kind !== UploadedFileKind.PLAN_COVER) {
+      return;
+    }
+
+    if (!input.planId) {
+      throw new BadRequestException('planId is required for plan covers');
+    }
+
+    await this.membership.ensureMember(input.planId, userId);
+  }
+
+  private buildObjectPath(
+    userId: string,
+    input: { kind: UploadedFileKind; planId?: string },
+    fileName: string,
+  ) {
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    return input.kind === UploadedFileKind.AVATAR
+      ? `users/${userId}/avatar/${randomUUID()}-${safeName}`
+      : `plans/${input.planId}/cover/${randomUUID()}-${safeName}`;
   }
 
   private async recordUpload(

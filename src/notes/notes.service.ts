@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { safeUserSelect } from '../common/dto/user-response.dto';
 import { MembershipService } from '../common/membership/membership.service';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -16,7 +17,7 @@ export class NotesService {
     return this.prisma.note.findMany({
       where: { planId },
       orderBy: { createdAt: 'desc' },
-      include: { creator: true },
+      include: { creator: { select: safeUserSelect } },
     });
   }
 

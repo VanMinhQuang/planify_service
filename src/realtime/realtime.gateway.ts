@@ -15,7 +15,7 @@ import { MembershipService } from '../common/membership/membership.service';
 import { RealtimeService } from './realtime.service';
 
 type AuthenticatedSocket = Socket & {
-  user?: { sub: string; email: string };
+  user?: { sub: string; email?: string };
 };
 
 @WebSocketGateway({
@@ -46,7 +46,7 @@ export class RealtimeGateway
       client.handshake.headers.authorization?.replace('Bearer ', '');
 
     try {
-      client.user = this.jwtService.verify<{ sub: string; email: string }>(
+      client.user = this.jwtService.verify<{ sub: string; email?: string }>(
         token,
         {
           secret: this.config.get<string>('JWT_ACCESS_SECRET'),

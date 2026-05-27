@@ -11,17 +11,27 @@ export class FirebaseAdminService {
       const serviceAccountJson = this.config.get<string>(
         'FIREBASE_SERVICE_ACCOUNT_JSON',
       );
-      const storageBucket = this.config.get<string>('FIREBASE_STORAGE_BUCKET');
 
-      if (!serviceAccountJson || !storageBucket) {
+      if (!serviceAccountJson) {
         this.logger.warn('Firebase admin is not configured');
         return;
       }
 
-      admin.initializeApp({
-        credential: admin.credential.cert(JSON.parse(serviceAccountJson)),
-        storageBucket,
-      });
+      try {
+        const serviceAccount = JSON.parse(serviceAccountJson);
+        if (!serviceAccount.private_key || !serviceAccount.client_email) {
+          this.logger.warn('Firebase service account is incomplete');
+          return;
+        }
+
+        admin.initializeApp({
+          credential: admin.credential.cert(serviceAccount),
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Firebase admin was not initialized: ${String(error)}`,
+        );
+      }
     }
   }
 

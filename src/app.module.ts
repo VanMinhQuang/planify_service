@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ActivityModule } from './activity/activity.module';
 import { AuthModule } from './auth/auth.module';
 import { FirebaseModule } from './common/firebase/firebase.module';
+import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 import { MembershipModule } from './common/membership/membership.module';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { InvitesModule } from './invites/invites.module';
@@ -36,4 +37,8 @@ import { UsersModule } from './users/users.module';
     UploadsModule,
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RequestLoggerMiddleware).forRoutes('*');
+  }
+}

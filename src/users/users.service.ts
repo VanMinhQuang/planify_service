@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { safeUserSelect, UserResponseDto } from '../common/dto/user-response.dto';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 type UpdateMeInput = {
@@ -10,17 +11,23 @@ type UpdateMeInput = {
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  getMe(userId: string) {
-    return this.prisma.user.findUniqueOrThrow({
+  async getMe(userId: string) {
+    const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
-      include: { notificationPreferences: true },
+      select: {
+        ...safeUserSelect,
+        notificationPreferences: true,
+      },
     });
+    return user;
   }
 
-  updateMe(userId: string, input: UpdateMeInput) {
-    return this.prisma.user.update({
+  async updateMe(userId: string, input: UpdateMeInput) {
+    const user = await this.prisma.user.update({
       where: { id: userId },
       data: input,
+      select: safeUserSelect,
     });
+    return UserResponseDto.from(user);
   }
 }

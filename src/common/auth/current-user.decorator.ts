@@ -2,7 +2,7 @@ import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
 export type CurrentUserPayload = {
   sub: string;
-  email: string;
+  email?: string;
 };
 
 export const CurrentUser = createParamDecorator(

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { safeUserSelect } from '../common/dto/user-response.dto';
 import { MembershipService } from '../common/membership/membership.service';
 import { PrismaService } from '../common/prisma/prisma.service';
 
@@ -13,7 +14,7 @@ export class ActivityService {
     await this.membership.ensureMember(planId, userId);
     return this.prisma.activity.findMany({
       where: { planId },
-      include: { user: true },
+      include: { user: { select: safeUserSelect } },
       orderBy: { createdAt: 'desc' },
       take: 100,
     });

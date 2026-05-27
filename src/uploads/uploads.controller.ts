@@ -9,15 +9,9 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { UploadedFileKind } from '@prisma/client';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUrl,
-  Max,
-} from 'class-validator';
+import { IsEnum, IsOptional, IsString } from 'class-validator';
 import {
   CurrentUser,
   CurrentUserPayload,
@@ -25,39 +19,7 @@ import {
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { UploadsService } from './uploads.service';
 
-class FirebasePathDto {
-  @IsEnum(UploadedFileKind)
-  kind!: UploadedFileKind;
-
-  @IsOptional()
-  @IsString()
-  planId?: string;
-
-  @IsString()
-  fileName!: string;
-}
-
-class CompleteUploadDto {
-  @IsEnum(UploadedFileKind)
-  kind!: UploadedFileKind;
-
-  @IsString()
-  objectPath!: string;
-
-  @IsUrl()
-  publicUrl!: string;
-
-  @IsOptional()
-  @IsString()
-  planId?: string;
-
-  @IsOptional()
-  @IsInt()
-  @Max(5 * 1024 * 1024)
-  sizeBytes?: number;
-}
-
-class IisUploadDto {
+class UploadFileDto {
   @IsEnum(UploadedFileKind)
   kind!: UploadedFileKind;
 
@@ -67,6 +29,7 @@ class IisUploadDto {
 }
 
 @UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
 @Controller('uploads')
 export class UploadsController {
   constructor(
@@ -74,31 +37,82 @@ export class UploadsController {
     private readonly config: ConfigService,
   ) {}
 
-  @Post('firebase-path')
-  firebasePath(
+  @Post('r2')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file', 'kind'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+        kind: {
+          type: 'string',
+          enum: Object.values(UploadedFileKind),
+          example: UploadedFileKind.PLAN_COVER,
+        },
+        planId: {
+          type: 'string',
+          description: 'Required when kind is PLAN_COVER',
+        },
+      },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
+  )
+  r2Upload(
     @CurrentUser() user: CurrentUserPayload,
-    @Body() dto: FirebasePathDto,
+    @Body() dto: UploadFileDto,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [],
+        fileIsRequired: true,
+      }),
+    )
+    file: Express.Multer.File,
   ) {
-    return this.uploadsService.firebasePath(user.sub, dto, {
-      bucket: this.config.get<string>('FIREBASE_STORAGE_BUCKET') ?? '',
+    return this.uploadsService.r2Upload(user.sub, dto, file, {
+      accountId: this.config.get<string>('R2_ACCOUNT_ID') ?? '',
+      accessKeyId: this.config.get<string>('R2_ACCESS_KEY_ID') ?? '',
+      secretAccessKey: this.config.get<string>('R2_SECRET_ACCESS_KEY') ?? '',
+      bucket: this.config.get<string>('R2_BUCKET') ?? '',
+      publicBaseUrl: this.config.get<string>('R2_PUBLIC_BASE_URL') ?? '',
+      endpoint: this.config.get<string>('R2_ENDPOINT'),
     });
   }
 
-  @Post('complete')
-  complete(
-    @CurrentUser() user: CurrentUserPayload,
-    @Body() dto: CompleteUploadDto,
-  ) {
-    return this.uploadsService.complete(user.sub, dto);
-  }
-
   @Post('iis')
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file', 'kind'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+        },
+        kind: {
+          type: 'string',
+          enum: Object.values(UploadedFileKind),
+          example: UploadedFileKind.PLAN_COVER,
+        },
+        planId: {
+          type: 'string',
+          description: 'Required when kind is PLAN_COVER',
+        },
+      },
+    },
+  })
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 5 * 1024 * 1024 } }),
   )
   iisUpload(
     @CurrentUser() user: CurrentUserPayload,
-    @Body() dto: IisUploadDto,
+    @Body() dto: UploadFileDto,
     @UploadedFile(
       new ParseFilePipe({
         validators: [],

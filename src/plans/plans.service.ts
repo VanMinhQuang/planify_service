@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PlanCategory, PlanMemberRole } from '@prisma/client';
+import { safeUserSelect } from '../common/dto/user-response.dto';
 import { MembershipService } from '../common/membership/membership.service';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -44,7 +45,7 @@ export class PlansService {
           : {}),
       },
       orderBy: { startDate: 'asc' },
-      include: { members: { include: { user: true } } },
+      include: { members: { include: { user: { select: safeUserSelect } } } },
     });
   }
 
@@ -85,7 +86,7 @@ export class PlansService {
     return this.prisma.plan.findUniqueOrThrow({
       where: { id: planId },
       include: {
-        members: { include: { user: true } },
+        members: { include: { user: { select: safeUserSelect } } },
         tasks: true,
         notes: true,
         activities: { orderBy: { createdAt: 'desc' }, take: 30 },
