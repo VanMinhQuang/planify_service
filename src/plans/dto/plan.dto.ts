@@ -1,4 +1,4 @@
-import { PlanCategory } from '@prisma/client';
+import { PlanCategory, PlanVisibility } from '@prisma/client';
 import {
   IsBoolean,
   IsDateString,
@@ -27,6 +27,14 @@ export class CreatePlanDto {
 
   @IsDateString()
   endDate!: string;
+
+  @IsOptional()
+  @IsEnum(PlanVisibility)
+  visibility?: PlanVisibility;
+
+  @IsOptional()
+  @IsBoolean()
+  isSharedToFeed?: boolean;
 }
 
 export class UpdatePlanDto {
@@ -57,6 +65,14 @@ export class UpdatePlanDto {
   @IsOptional()
   @IsBoolean()
   isArchived?: boolean;
+
+  @IsOptional()
+  @IsEnum(PlanVisibility)
+  visibility?: PlanVisibility;
+
+  @IsOptional()
+  @IsBoolean()
+  isSharedToFeed?: boolean;
 }
 
 export type PlanListStatus = 'upcoming' | 'past' | 'archived';

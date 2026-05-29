@@ -16,7 +16,20 @@ enum PlanCategory {
 
 enum PlanMemberRole {
   OWNER
-  MEMBER
+  EDITOR
+  VIEWER
+}
+
+enum PlanVisibility {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
 }
 
 enum UploadedFileKind {
@@ -46,6 +59,9 @@ model User {
   notifications            Notification[]
   notificationPreferences  NotificationPreference?
   uploadedFiles            UploadedFile[]
+  sentFriendRequests       Friendship[]             @relation("FriendshipRequester")
+  receivedFriendRequests   Friendship[]             @relation("FriendshipAddressee")
+  planComments             PlanComment[]
 
   @@map("users")
 }
@@ -61,6 +77,8 @@ model Plan {
   ownerId       String        @map("owner_id")
   owner         User          @relation("OwnedPlans", fields: [ownerId], references: [id], onDelete: Cascade)
   isArchived    Boolean       @default(false) @map("is_archived")
+  visibility    PlanVisibility @default(PRIVATE)
+  isSharedToFeed Boolean      @default(false) @map("is_shared_to_feed")
   reminderSentAt DateTime?    @map("reminder_sent_at")
   deletedAt     DateTime?     @map("deleted_at")
   createdAt     DateTime      @default(now()) @map("created_at")
@@ -71,9 +89,11 @@ model Plan {
   activities    Activity[]
   inviteCodes   InviteCode[]
   uploadedFiles UploadedFile[]
+  comments      PlanComment[]
 
   @@index([ownerId, startDate])
   @@index([startDate, isArchived])
+  @@index([visibility, isSharedToFeed, startDate])
   @@map("plans")
 }
 
@@ -81,7 +101,7 @@ model PlanMember {
   id        String         @id @default(uuid())
   planId    String         @map("plan_id")
   userId    String         @map("user_id")
-  role      PlanMemberRole @default(MEMBER)
+  role      PlanMemberRole @default(EDITOR)
   joinedAt  DateTime       @default(now()) @map("joined_at")
   plan      Plan           @relation(fields: [planId], references: [id], onDelete: Cascade)
   user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -198,4 +218,34 @@ model UploadedFile {
   plan       Plan?            @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   @@map("uploaded_files")
+}
+
+model Friendship {
+  id          String           @id @default(uuid())
+  requesterId String           @map("requester_id")
+  addresseeId String           @map("addressee_id")
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+  @@map("friendships")
+}
+
+model PlanComment {
+  id        String   @id @default(uuid())
+  planId    String   @map("plan_id")
+  userId    String   @map("user_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([planId, createdAt])
+  @@map("plan_comments")
 }

@@ -15,7 +15,7 @@ export class UpdateNoteHandler implements ICommandHandler<UpdateNoteCommand> {
   ) {}
 
   async execute(command: UpdateNoteCommand) {
-    await this.membership.ensureMember(command.planId, command.userId);
+    await this.membership.ensureCanEditPlan(command.planId, command.userId);
     await this.ensureNote(command.planId, command.noteId);
     const note = await this.prisma.note.update({
       where: { id: command.noteId },

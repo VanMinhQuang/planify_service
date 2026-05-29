@@ -12,7 +12,7 @@ export class ListActivityHandler implements IQueryHandler<ListActivityQuery> {
   ) {}
 
   async execute(query: ListActivityQuery) {
-    await this.membership.ensureMember(query.planId, query.userId);
+    await this.membership.ensureCanViewPlan(query.planId, query.userId);
     return this.prisma.activity.findMany({
       where: { planId: query.planId },
       include: { user: { select: safeUserSelect } },

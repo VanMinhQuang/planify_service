@@ -16,7 +16,7 @@ export class DeleteTaskHandler implements ICommandHandler<DeleteTaskCommand> {
 
   async execute(command: DeleteTaskCommand) {
     const { userId, planId, taskId } = command;
-    await this.membership.ensureMember(planId, userId);
+    await this.membership.ensureCanEditPlan(planId, userId);
     const task = await this.ensureTask(planId, taskId);
     await this.prisma.task.delete({ where: { id: taskId } });
     this.eventBus.publish(

@@ -34,7 +34,7 @@ export class JoinInviteHandler implements ICommandHandler<JoinInviteCommand> {
       create: {
         planId: invite.planId,
         userId: command.userId,
-        role: PlanMemberRole.MEMBER,
+        role: PlanMemberRole.EDITOR,
       },
     });
 

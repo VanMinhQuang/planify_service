@@ -14,7 +14,7 @@ export class CreateNoteHandler implements ICommandHandler<CreateNoteCommand> {
   ) {}
 
   async execute(command: CreateNoteCommand) {
-    await this.membership.ensureMember(command.planId, command.userId);
+    await this.membership.ensureCanEditPlan(command.planId, command.userId);
     const note = await this.prisma.note.create({
       data: {
         planId: command.planId,

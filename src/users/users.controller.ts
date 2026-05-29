@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { IsOptional, IsString, IsUrl } from 'class-validator';
 import {
   CurrentUser,
@@ -30,5 +38,21 @@ export class UsersController {
   @Patch('me')
   updateMe(@CurrentUser() user: CurrentUserPayload, @Body() dto: UpdateMeDto) {
     return this.usersService.updateMe(user.sub, dto);
+  }
+
+  @Get('users/search')
+  search(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query('q') q: string,
+  ) {
+    return this.usersService.searchUsers(user.sub, q);
+  }
+
+  @Get('users/:userId/profile')
+  profile(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('userId') userId: string,
+  ) {
+    return this.usersService.getProfile(user.sub, userId);
   }
 }

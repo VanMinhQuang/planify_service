@@ -12,7 +12,7 @@ export class ListNotesHandler implements IQueryHandler<ListNotesQuery> {
   ) {}
 
   async execute(query: ListNotesQuery) {
-    await this.membership.ensureMember(query.planId, query.userId);
+    await this.membership.ensureCanViewPlan(query.planId, query.userId);
     return this.prisma.note.findMany({
       where: { planId: query.planId },
       orderBy: { createdAt: 'desc' },

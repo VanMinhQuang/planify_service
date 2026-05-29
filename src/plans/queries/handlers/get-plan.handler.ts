@@ -12,7 +12,7 @@ export class GetPlanHandler implements IQueryHandler<GetPlanQuery> {
   ) {}
 
   async execute(query: GetPlanQuery) {
-    await this.membership.ensureMember(query.planId, query.userId);
+    await this.membership.ensureCanViewPlan(query.planId, query.userId);
     return this.prisma.plan.findUniqueOrThrow({
       where: { id: query.planId },
       include: {

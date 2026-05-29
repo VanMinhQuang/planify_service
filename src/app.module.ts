@@ -3,11 +3,14 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ActivityModule } from './activity/activity.module';
 import { AuthModule } from './auth/auth.module';
+import { CommentsModule } from './comments/comments.module';
 import { DomainEventsModule } from './common/events/domain-events.module';
 import { FirebaseModule } from './common/firebase/firebase.module';
 import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware';
 import { MembershipModule } from './common/membership/membership.module';
 import { PrismaModule } from './common/prisma/prisma.module';
+import { FeedModule } from './feed/feed.module';
+import { FriendsModule } from './friends/friends.module';
 import { InvitesModule } from './invites/invites.module';
 import { MembersModule } from './members/members.module';
 import { NotesModule } from './notes/notes.module';
@@ -30,10 +33,13 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     UsersModule,
     PlansModule,
+    FeedModule,
+    FriendsModule,
     TasksModule,
     NotesModule,
     MembersModule,
     InvitesModule,
+    CommentsModule,
     ActivityModule,
     NotificationsModule,
     UploadsModule,

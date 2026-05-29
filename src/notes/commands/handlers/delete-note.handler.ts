@@ -15,7 +15,7 @@ export class DeleteNoteHandler implements ICommandHandler<DeleteNoteCommand> {
   ) {}
 
   async execute(command: DeleteNoteCommand) {
-    await this.membership.ensureMember(command.planId, command.userId);
+    await this.membership.ensureCanEditPlan(command.planId, command.userId);
     await this.ensureNote(command.planId, command.noteId);
     await this.prisma.note.delete({ where: { id: command.noteId } });
     this.eventBus.publish(

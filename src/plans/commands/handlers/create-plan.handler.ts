@@ -26,6 +26,8 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
           coverImageUrl: input.coverImageUrl,
           startDate: new Date(input.startDate),
           endDate: new Date(input.endDate),
+          visibility: input.visibility,
+          isSharedToFeed: input.isSharedToFeed,
           ownerId: userId,
         },
       });
@@ -39,6 +41,11 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
       new ActivityRequestedEvent(plan.id, userId, 'created plan', plan.title),
     );
     this.eventBus.publish(new RealtimePlanEvent(plan.id, 'plan:updated', plan));
+    if (plan.isSharedToFeed) {
+      this.eventBus.publish(
+        new RealtimePlanEvent(plan.id, 'feed:plan_shared', plan),
+      );
+    }
     return plan;
   }
 

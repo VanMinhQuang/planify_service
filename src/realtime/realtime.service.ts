@@ -12,4 +12,8 @@ export class RealtimeService {
   emitToPlan(planId: string, event: string, payload: unknown) {
     this.server?.to(`plan:${planId}`).emit(event, payload);
   }
+
+  emitToUser(userId: string, event: string, payload: unknown) {
+    this.server?.to(`user:${userId}`).emit(event, payload);
+  }
 }

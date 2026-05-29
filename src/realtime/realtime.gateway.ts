@@ -52,6 +52,7 @@ export class RealtimeGateway
           secret: this.config.get<string>('JWT_ACCESS_SECRET'),
         },
       );
+      void client.join(`user:${client.user.sub}`);
     } catch {
       this.logger.warn('Rejected unauthenticated websocket connection');
       client.disconnect(true);
@@ -68,7 +69,7 @@ export class RealtimeGateway
       return;
     }
 
-    await this.membership.ensureMember(body.planId, client.user.sub);
+    await this.membership.ensureCanViewPlan(body.planId, client.user.sub);
     await client.join(`plan:${body.planId}`);
     return { ok: true };
   }

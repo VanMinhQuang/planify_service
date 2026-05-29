@@ -16,7 +16,7 @@ export class UpdateTaskHandler implements ICommandHandler<UpdateTaskCommand> {
 
   async execute(command: UpdateTaskCommand) {
     const { userId, planId, taskId, input } = command;
-    await this.membership.ensureMember(planId, userId);
+    await this.membership.ensureCanEditPlan(planId, userId);
     if (input.assignedTo) {
       await this.membership.ensureUserInPlan(planId, input.assignedTo);
     }

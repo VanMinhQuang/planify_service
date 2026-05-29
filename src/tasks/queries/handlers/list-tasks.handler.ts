@@ -11,7 +11,7 @@ export class ListTasksHandler implements IQueryHandler<ListTasksQuery> {
   ) {}
 
   async execute(query: ListTasksQuery) {
-    await this.membership.ensureMember(query.planId, query.userId);
+    await this.membership.ensureCanViewPlan(query.planId, query.userId);
     return this.prisma.task.findMany({
       where: { planId: query.planId },
       orderBy: [{ isDone: 'asc' }, { createdAt: 'desc' }],

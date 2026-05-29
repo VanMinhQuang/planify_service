@@ -16,7 +16,15 @@ export class UpdatePlanHandler implements ICommandHandler<UpdatePlanCommand> {
 
   async execute(command: UpdatePlanCommand) {
     const { userId, planId, input } = command;
-    await this.membership.ensureOwner(planId, userId);
+    const ownerOnlyChange =
+      input.visibility !== undefined ||
+      input.isSharedToFeed !== undefined ||
+      input.isArchived !== undefined;
+    if (ownerOnlyChange) {
+      await this.membership.ensureOwner(planId, userId);
+    } else {
+      await this.membership.ensureCanEditPlan(planId, userId);
+    }
     if (input.startDate && input.endDate) {
       this.assertDateRange(input.startDate, input.endDate);
     }
@@ -34,6 +42,11 @@ export class UpdatePlanHandler implements ICommandHandler<UpdatePlanCommand> {
       new ActivityRequestedEvent(planId, userId, 'updated plan', plan.title),
     );
     this.eventBus.publish(new RealtimePlanEvent(planId, 'plan:updated', plan));
+    if (input.isSharedToFeed === true) {
+      this.eventBus.publish(
+        new RealtimePlanEvent(planId, 'feed:plan_shared', plan),
+      );
+    }
     return plan;
   }
 

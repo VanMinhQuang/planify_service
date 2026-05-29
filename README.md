@@ -75,6 +75,182 @@ The API is served under `/api/v1`.
 
 Swagger is available at `/docs` when `SWAGGER_ENABLED=true`.
 
+## API Reference
+
+Base URL:
+
+```text
+http://localhost:3000/api/v1
+```
+
+All endpoints below need `Authorization: Bearer <access-token>` unless marked
+public.
+
+### Auth
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/auth/firebase` | Login/register with Firebase Auth ID token. Backend returns JWT pair. |
+| `POST` | `/auth/google` | Legacy alias for Firebase Auth token login. |
+| `POST` | `/auth/phone/register` | Create user with phone + password. |
+| `POST` | `/auth/phone/login` | Login with phone + password. |
+| `POST` | `/auth/refresh` | Exchange refresh token for new access token. |
+| `POST` | `/auth/logout` | Clear stored refresh token. |
+| `GET` | `/me` | Get current user profile. |
+| `PATCH` | `/me` | Update current user name/avatar. |
+
+### Plans
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans` | List own + joined plans. Supports `status=upcoming|past|archived`, `category=TRAVEL|EVENT|WORK|PERSONAL`. |
+| `POST` | `/plans` | Create plan. Supports `visibility=PRIVATE|FRIENDS|PUBLIC` and `isSharedToFeed`. |
+| `GET` | `/plans/:planId` | Get plan detail if user can view it. |
+| `PATCH` | `/plans/:planId` | Update plan. Owner can change privacy/archive/feed; editor can update content. |
+| `DELETE` | `/plans/:planId` | Soft-delete plan. Owner only. |
+| `POST` | `/plans/:planId/archive` | Archive plan. Owner only. |
+| `POST` | `/plans/:planId/restore` | Restore archived plan. Owner only. |
+
+Plan privacy:
+
+| Visibility | Who can view |
+|---|---|
+| `PRIVATE` | Owner + members only. |
+| `FRIENDS` | Owner + members + accepted friends of owner. |
+| `PUBLIC` | Any authenticated user. |
+
+Plan member roles:
+
+| Role | Power |
+|---|---|
+| `OWNER` | Full control: delete, archive, privacy, feed share, member roles. |
+| `EDITOR` | Edit plan content, tasks, notes. |
+| `VIEWER` | View and comment only. |
+
+### Tasks
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/tasks` | List tasks if user can view plan. |
+| `POST` | `/plans/:planId/tasks` | Create task. Editor/owner only. |
+| `PATCH` | `/plans/:planId/tasks/:taskId` | Update task title/done/assignee/due date. Editor/owner only. |
+| `DELETE` | `/plans/:planId/tasks/:taskId` | Delete task. Editor/owner only. |
+
+### Notes
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/notes` | List notes if user can view plan. |
+| `POST` | `/plans/:planId/notes` | Create note. Editor/owner only. |
+| `PATCH` | `/plans/:planId/notes/:noteId` | Update note. Editor/owner only. |
+| `DELETE` | `/plans/:planId/notes/:noteId` | Delete note. Editor/owner only. |
+
+### Members + Invites
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/members` | List plan members. Members only. |
+| `DELETE` | `/plans/:planId/members/:userId` | Remove member. Owner only. |
+| `PATCH` | `/plans/:planId/members/:userId/role` | Change member role to `EDITOR` or `VIEWER`. Owner only. |
+| `POST` | `/plans/:planId/leave` | Leave joined plan. Owner cannot leave own plan. |
+| `POST` | `/plans/:planId/invites` | Create invite link/code. Owner only. |
+| `GET` | `/invites/:code` | Preview invite target. |
+| `POST` | `/invites/:code/join` | Join plan from invite. |
+
+### Social Feed
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/feed` | List shared feed plans from self, joined plans, and accepted friends. |
+
+Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should use
+`GET /plans`, not `/feed`.
+
+### Friends
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/friends` | List current user's friend requests and accepted friendships. |
+| `POST` | `/friends/requests` | Send friend request to `addresseeId`. |
+| `PATCH` | `/friends/requests/:id/accept` | Accept incoming friend request. |
+| `PATCH` | `/friends/requests/:id/reject` | Reject incoming friend request. |
+
+### Profiles + Search
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/users/search?q=term` | Search users by name, email, or phone. |
+| `GET` | `/users/:userId/profile` | Get safe profile, friend status, and visible shared plans. |
+
+### Comments
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/comments` | List comments if user can view plan. |
+| `POST` | `/plans/:planId/comments` | Add text comment if user can view plan. |
+| `DELETE` | `/plans/:planId/comments/:commentId` | Delete own comment, or owner deletes any comment on own plan. |
+
+### Activity + Notifications
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/activity` | List plan activity timeline if user can view plan. |
+| `GET` | `/notifications` | List current user's notifications. |
+| `PATCH` | `/notifications/:notificationId/read` | Mark notification as read. |
+| `GET` | `/notification-preferences` | Get notification settings. |
+| `PATCH` | `/notification-preferences` | Update notification settings. |
+| `POST` | `/device-tokens` | Register FCM/APNs device token for push. |
+
+### Uploads
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/uploads/r2` | Upload file to Cloudflare R2. |
+| `POST` | `/uploads/iis` | Upload file to local IIS folder. |
+
+Multipart fields:
+
+```text
+file=<image>
+kind=PLAN_COVER|AVATAR
+planId=<plan-id>    # needed for PLAN_COVER
+```
+
+### Realtime Events
+
+Socket.IO auth uses backend JWT:
+
+```text
+auth: { token: "<access-token>" }
+```
+
+Client joins plan room:
+
+```text
+emit "plan:join" { "planId": "<plan-id>" }
+```
+
+Server emits:
+
+```text
+plan:updated
+task:created
+task:updated
+task:deleted
+note:created
+note:updated
+note:deleted
+member:joined
+member:removed
+member:updated
+activity:created
+feed:plan_shared
+comment:created
+comment:deleted
+friend:request_created
+friend:request_accepted
+```
+
 ## Authentication
 
 Firebase Auth login:
