@@ -1,19 +1,20 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { EventBus } from '@nestjs/cqrs';
 import { UploadedFileKind } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { mkdir, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
+import { RealtimePlanEvent } from '../common/events/impl/realtime-plan.event';
 import { MembershipService } from '../common/membership/membership.service';
 import { PrismaService } from '../common/prisma/prisma.service';
-import { RealtimeService } from '../realtime/realtime.service';
 
 @Injectable()
 export class UploadsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly membership: MembershipService,
-    private readonly realtime: RealtimeService,
+    private readonly eventBus: EventBus,
   ) {}
 
   async r2Upload(
@@ -170,7 +171,9 @@ export class UploadsService {
         where: { id: input.planId },
         data: { coverImageUrl: input.publicUrl },
       });
-      this.realtime.emitToPlan(input.planId, 'plan:updated', plan);
+      this.eventBus.publish(
+        new RealtimePlanEvent(input.planId, 'plan:updated', plan),
+      );
     }
 
     return uploadedFile;

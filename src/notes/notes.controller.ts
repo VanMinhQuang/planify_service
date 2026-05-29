@@ -8,27 +8,29 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { IsString } from 'class-validator';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   CurrentUser,
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
-import { NotesService } from './notes.service';
-
-class NoteDto {
-  @IsString()
-  content!: string;
-}
+import { CreateNoteCommand } from './commands/impl/create-note.command';
+import { DeleteNoteCommand } from './commands/impl/delete-note.command';
+import { UpdateNoteCommand } from './commands/impl/update-note.command';
+import { NoteDto } from './dto/note.dto';
+import { ListNotesQuery } from './queries/impl/list-notes.query';
 
 @UseGuards(JwtAuthGuard)
 @Controller('plans/:planId/notes')
 export class NotesController {
-  constructor(private readonly notesService: NotesService) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.notesService.list(user.sub, planId);
+    return this.queryBus.execute(new ListNotesQuery(user.sub, planId));
   }
 
   @Post()
@@ -37,7 +39,9 @@ export class NotesController {
     @Param('planId') planId: string,
     @Body() dto: NoteDto,
   ) {
-    return this.notesService.create(user.sub, planId, dto.content);
+    return this.commandBus.execute(
+      new CreateNoteCommand(user.sub, planId, dto.content),
+    );
   }
 
   @Patch(':noteId')
@@ -47,7 +51,9 @@ export class NotesController {
     @Param('noteId') noteId: string,
     @Body() dto: NoteDto,
   ) {
-    return this.notesService.update(user.sub, planId, noteId, dto.content);
+    return this.commandBus.execute(
+      new UpdateNoteCommand(user.sub, planId, noteId, dto.content),
+    );
   }
 
   @Delete(':noteId')
@@ -56,6 +62,8 @@ export class NotesController {
     @Param('planId') planId: string,
     @Param('noteId') noteId: string,
   ) {
-    return this.notesService.delete(user.sub, planId, noteId);
+    return this.commandBus.execute(
+      new DeleteNoteCommand(user.sub, planId, noteId),
+    );
   }
 }

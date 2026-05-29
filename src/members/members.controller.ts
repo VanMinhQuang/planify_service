@@ -1,19 +1,25 @@
 import { Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   CurrentUser,
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
-import { MembersService } from './members.service';
+import { LeavePlanCommand } from './commands/impl/leave-plan.command';
+import { RemoveMemberCommand } from './commands/impl/remove-member.command';
+import { ListMembersQuery } from './queries/impl/list-members.query';
 
 @UseGuards(JwtAuthGuard)
 @Controller('plans/:planId')
 export class MembersController {
-  constructor(private readonly membersService: MembersService) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
+  ) {}
 
   @Get('members')
   list(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.membersService.list(user.sub, planId);
+    return this.queryBus.execute(new ListMembersQuery(user.sub, planId));
   }
 
   @Delete('members/:userId')
@@ -22,11 +28,13 @@ export class MembersController {
     @Param('planId') planId: string,
     @Param('userId') memberUserId: string,
   ) {
-    return this.membersService.remove(user.sub, planId, memberUserId);
+    return this.commandBus.execute(
+      new RemoveMemberCommand(user.sub, planId, memberUserId),
+    );
   }
 
   @Post('leave')
   leave(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.membersService.leave(user.sub, planId);
+    return this.commandBus.execute(new LeavePlanCommand(user.sub, planId));
   }
 }

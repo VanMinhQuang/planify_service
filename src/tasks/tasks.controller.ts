@@ -8,53 +8,29 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { IsBoolean, IsDateString, IsOptional, IsString } from 'class-validator';
+import { CommandBus, QueryBus } from '@nestjs/cqrs';
 import {
   CurrentUser,
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
-import { TasksService } from './tasks.service';
-
-class CreateTaskDto {
-  @IsString()
-  title!: string;
-
-  @IsOptional()
-  @IsString()
-  assignedTo?: string;
-
-  @IsOptional()
-  @IsDateString()
-  dueDate?: string;
-}
-
-class UpdateTaskDto {
-  @IsOptional()
-  @IsString()
-  title?: string;
-
-  @IsOptional()
-  @IsBoolean()
-  isDone?: boolean;
-
-  @IsOptional()
-  @IsString()
-  assignedTo?: string;
-
-  @IsOptional()
-  @IsDateString()
-  dueDate?: string;
-}
+import { CreateTaskCommand } from './commands/impl/create-task.command';
+import { DeleteTaskCommand } from './commands/impl/delete-task.command';
+import { UpdateTaskCommand } from './commands/impl/update-task.command';
+import { CreateTaskDto, UpdateTaskDto } from './dto/task.dto';
+import { ListTasksQuery } from './queries/impl/list-tasks.query';
 
 @UseGuards(JwtAuthGuard)
 @Controller('plans/:planId/tasks')
 export class TasksController {
-  constructor(private readonly tasksService: TasksService) {}
+  constructor(
+    private readonly commandBus: CommandBus,
+    private readonly queryBus: QueryBus,
+  ) {}
 
   @Get()
   list(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.tasksService.list(user.sub, planId);
+    return this.queryBus.execute(new ListTasksQuery(user.sub, planId));
   }
 
   @Post()
@@ -63,7 +39,7 @@ export class TasksController {
     @Param('planId') planId: string,
     @Body() dto: CreateTaskDto,
   ) {
-    return this.tasksService.create(user.sub, planId, dto);
+    return this.commandBus.execute(new CreateTaskCommand(user.sub, planId, dto));
   }
 
   @Patch(':taskId')
@@ -73,7 +49,9 @@ export class TasksController {
     @Param('taskId') taskId: string,
     @Body() dto: UpdateTaskDto,
   ) {
-    return this.tasksService.update(user.sub, planId, taskId, dto);
+    return this.commandBus.execute(
+      new UpdateTaskCommand(user.sub, planId, taskId, dto),
+    );
   }
 
   @Delete(':taskId')
@@ -82,6 +60,8 @@ export class TasksController {
     @Param('planId') planId: string,
     @Param('taskId') taskId: string,
   ) {
-    return this.tasksService.delete(user.sub, planId, taskId);
+    return this.commandBus.execute(
+      new DeleteTaskCommand(user.sub, planId, taskId),
+    );
   }
 }

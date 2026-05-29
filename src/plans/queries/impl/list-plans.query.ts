@@ -1,0 +1,12 @@
+import { PlanCategory } from '@prisma/client';
+import { PlanListStatus } from '../../dto/plan.dto';
+
+export class ListPlansQuery {
+  constructor(
+    public readonly userId: string,
+    public readonly filters: {
+      status?: PlanListStatus;
+      category?: PlanCategory;
+    },
+  ) {}
+}

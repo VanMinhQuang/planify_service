@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -17,6 +17,20 @@ async function bootstrap() {
     new ValidationPipe({
       whitelist: true,
       transform: true,
+      exceptionFactory: (validationErrors) => {
+        const errors = validationErrors.map((error) => ({
+          field: error.property,
+          messages: Object.values(error.constraints ?? {}),
+        }));
+        const message =
+          errors.flatMap((error) => error.messages)[0] ??
+          'Request validation failed';
+
+        return new BadRequestException({
+          message,
+          errors,
+        });
+      },
     }),
   );
 
