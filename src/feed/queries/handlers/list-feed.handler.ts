@@ -30,13 +30,17 @@ export class ListFeedHandler implements IQueryHandler<ListFeedQuery> {
         OR: [
           { ownerId: query.userId },
           { members: { some: { userId: query.userId } } },
-          { ownerId: { in: friendIds }, visibility: { in: ['FRIENDS', 'PUBLIC'] } },
+          {
+            ownerId: { in: friendIds },
+            visibility: { in: ['FRIENDS', 'PUBLIC'] },
+          },
         ],
       },
       include: {
         owner: { select: safeUserSelect },
         members: { include: { user: { select: safeUserSelect } } },
-        _count: { select: { comments: true } },
+        likes: { where: { userId: query.userId }, select: { id: true } },
+        _count: { select: { comments: true, likes: true } },
       },
       orderBy: { updatedAt: 'desc' },
     });

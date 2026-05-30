@@ -12,6 +12,7 @@ import { PrismaModule } from './common/prisma/prisma.module';
 import { FeedModule } from './feed/feed.module';
 import { FriendsModule } from './friends/friends.module';
 import { InvitesModule } from './invites/invites.module';
+import { LikesModule } from './likes/likes.module';
 import { MembersModule } from './members/members.module';
 import { NotesModule } from './notes/notes.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -40,6 +41,7 @@ import { UsersModule } from './users/users.module';
     MembersModule,
     InvitesModule,
     CommentsModule,
+    LikesModule,
     ActivityModule,
     NotificationsModule,
     UploadsModule,

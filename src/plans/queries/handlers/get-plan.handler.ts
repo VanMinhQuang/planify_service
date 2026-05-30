@@ -19,6 +19,8 @@ export class GetPlanHandler implements IQueryHandler<GetPlanQuery> {
         members: { include: { user: { select: safeUserSelect } } },
         tasks: true,
         notes: true,
+        likes: { where: { userId: query.userId }, select: { id: true } },
+        _count: { select: { comments: true, likes: true } },
         activities: { orderBy: { createdAt: 'desc' }, take: 30 },
       },
     });

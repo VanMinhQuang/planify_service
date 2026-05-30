@@ -75,6 +75,104 @@ The API is served under `/api/v1`.
 
 Swagger is available at `/docs` when `SWAGGER_ENABLED=true`.
 
+## Demo Dump Data
+
+Migration `20260530090000_add_plan_likes_and_demo_data` inserts local demo data
+for feed, comments, likes, members, and calendar testing.
+
+Apply migrations:
+
+```bash
+npx prisma migrate deploy
+```
+
+or with Docker:
+
+```bash
+docker compose up --build
+```
+
+Seeded users:
+
+| ID | Name | Phone | Password | Note |
+|---|---|---|---|---|
+| `demo-user-alice` | Alice Planner | `0919123124` | `password123` | Owns public Da Lat plan. |
+| `demo-user-bob` | Bob Traveler | `0919123125` | `password123` | Owns friends-only birthday plan. |
+| `demo-user-cara` | Cara Organizer | `0919123126` | `password123` | Owns private weekly plan. |
+
+Login through Swagger/mobile:
+
+```text
+POST /api/v1/auth/phone/login
+{
+  "phone": "0919123124",
+  "password": "password123"
+}
+```
+
+Use Alice to test public feed + Bob friendship. Use Bob to test editor access on
+Alice's Da Lat plan. Use Cara to test private plan/calendar behavior.
+
+Seeded plans:
+
+| ID | Plan | Owner | Visibility | Feed | Likes | Comments |
+|---|---|---|---|---|---:|---:|
+| `demo-plan-dalat` | Da Lat Weekend | Alice | `PUBLIC` | yes | 2 | 1 |
+| `demo-plan-birthday` | Birthday Picnic | Bob | `FRIENDS` | yes | 1 | 1 |
+| `demo-plan-weekly` | Weekly Reset | Cara | `PRIVATE` | no | 0 | 0 |
+
+Seeded relationships:
+
+- Alice and Bob are accepted friends.
+- Bob sent Cara a pending friend request.
+- Bob is `EDITOR` on Da Lat Weekend.
+- Alice is `VIEWER` on Birthday Picnic.
+
+Alternative: if you want to test with your own registered phone user, copy the
+returned `user.id`, then attach that user to demo data.
+
+Example local SQL:
+
+```sql
+-- Replace <your-user-id> with the logged-in user id from auth response.
+
+INSERT INTO plan_members (id, plan_id, user_id, role, joined_at)
+VALUES (
+  'local-member-dalat-<your-user-id>',
+  'demo-plan-dalat',
+  '<your-user-id>',
+  'EDITOR',
+  CURRENT_TIMESTAMP
+)
+ON CONFLICT (plan_id, user_id) DO NOTHING;
+
+INSERT INTO friendships (
+  id,
+  requester_id,
+  addressee_id,
+  status,
+  created_at,
+  updated_at
+)
+VALUES (
+  'local-friend-bob-<your-user-id>',
+  '<your-user-id>',
+  'demo-user-bob',
+  'ACCEPTED',
+  CURRENT_TIMESTAMP,
+  CURRENT_TIMESTAMP
+)
+ON CONFLICT (requester_id, addressee_id) DO NOTHING;
+```
+
+After that:
+
+- `GET /api/v1/plans` shows joined Da Lat plan.
+- `GET /api/v1/feed` shows Da Lat and Bob's friends-only birthday plan.
+- `POST /api/v1/plans/demo-plan-dalat/likes` lets current user like Da Lat.
+- `POST /api/v1/plans/demo-plan-dalat/comments` lets current user comment.
+- Calendar uses `GET /plans`, so it shows joined plans only.
+
 ## API Reference
 
 Base URL:
@@ -190,6 +288,18 @@ Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should us
 | `POST` | `/plans/:planId/comments` | Add text comment if user can view plan. |
 | `DELETE` | `/plans/:planId/comments/:commentId` | Delete own comment, or owner deletes any comment on own plan. |
 
+### Likes
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/plans/:planId/likes` | Get `{ likedByMe, likeCount }` if user can view plan. |
+| `POST` | `/plans/:planId/likes` | Like plan from feed/detail. |
+| `DELETE` | `/plans/:planId/likes` | Remove current user's like. |
+
+Feed/profile/detail responses include `_count.comments` and `_count.likes`.
+Feed/detail also include filtered `likes`; if array has one row, current user
+liked that plan.
+
 ### Activity + Notifications
 
 | Method | Path | Purpose |
@@ -234,6 +344,8 @@ Server emits:
 
 ```text
 plan:updated
+plan:liked
+plan:unliked
 task:created
 task:updated
 task:deleted

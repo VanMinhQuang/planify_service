@@ -85,7 +85,7 @@ export class UsersService {
         isSharedToFeed: true,
         ...(isSelf ? {} : { OR: visibilityFilters }),
       },
-      include: { _count: { select: { comments: true } } },
+      include: { _count: { select: { comments: true, likes: true } } },
       orderBy: { updatedAt: 'desc' },
       take: 30,
     });

@@ -62,6 +62,7 @@ model User {
   sentFriendRequests       Friendship[]             @relation("FriendshipRequester")
   receivedFriendRequests   Friendship[]             @relation("FriendshipAddressee")
   planComments             PlanComment[]
+  planLikes                PlanLike[]
 
   @@map("users")
 }
@@ -90,6 +91,7 @@ model Plan {
   inviteCodes   InviteCode[]
   uploadedFiles UploadedFile[]
   comments      PlanComment[]
+  likes         PlanLike[]
 
   @@index([ownerId, startDate])
   @@index([startDate, isArchived])
@@ -248,4 +250,17 @@ model PlanComment {
 
   @@index([planId, createdAt])
   @@map("plan_comments")
+}
+
+model PlanLike {
+  id        String   @id @default(uuid())
+  planId    String   @map("plan_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@index([userId, createdAt])
+  @@map("plan_likes")
 }
