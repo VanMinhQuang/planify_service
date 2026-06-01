@@ -284,9 +284,13 @@ Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should us
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans/:planId/comments` | List comments if user can view plan. |
-| `POST` | `/plans/:planId/comments` | Add text comment if user can view plan. |
+| `GET` | `/plans/:planId/comments` | List top-level comments with nested one-level replies, like counts, reply counts, and current-user liked state. |
+| `POST` | `/plans/:planId/comments` | Add text comment, or reply with `parentCommentId`. |
 | `DELETE` | `/plans/:planId/comments/:commentId` | Delete own comment, or owner deletes any comment on own plan. |
+| `POST` | `/plans/:planId/comments/:commentId/likes` | Like a comment or reply. |
+| `DELETE` | `/plans/:planId/comments/:commentId/likes` | Unlike a comment or reply. |
+
+Replies are one level deep. A reply cannot be replied to.
 
 ### Likes
 
@@ -358,7 +362,10 @@ member:updated
 activity:created
 feed:plan_shared
 comment:created
+comment:reply_created
 comment:deleted
+comment:liked
+comment:unliked
 friend:request_created
 friend:request_accepted
 ```

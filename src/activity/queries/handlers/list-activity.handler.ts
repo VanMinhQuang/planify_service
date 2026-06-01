@@ -1,4 +1,9 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import {
+  cursorArgs,
+  paginateCursor,
+  takeForPage,
+} from '../../../common/pagination/pagination.dto';
 import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { MembershipService } from '../../../common/membership/membership.service';
 import { PrismaService } from '../../../common/prisma/prisma.service';
@@ -12,12 +17,14 @@ export class ListActivityHandler implements IQueryHandler<ListActivityQuery> {
   ) {}
 
   async execute(query: ListActivityQuery) {
-    await this.membership.ensureCanViewPlan(query.planId, query.userId);
-    return this.prisma.activity.findMany({
+    await this.membership.ensureMember(query.planId, query.userId);
+    const rows = await this.prisma.activity.findMany({
       where: { planId: query.planId },
       include: { user: { select: safeUserSelect } },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: takeForPage(query.pagination),
+      ...cursorArgs(query.pagination),
     });
+    return paginateCursor(rows, query.pagination.limit);
   }
 }

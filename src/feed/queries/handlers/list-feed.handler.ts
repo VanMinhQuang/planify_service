@@ -1,5 +1,10 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
 import { FriendshipStatus } from '@prisma/client';
+import {
+  cursorArgs,
+  paginateCursor,
+  takeForPage,
+} from '../../../common/pagination/pagination.dto';
 import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { PrismaService } from '../../../common/prisma/prisma.service';
 import { ListFeedQuery } from '../impl/list-feed.query';
@@ -22,7 +27,7 @@ export class ListFeedHandler implements IQueryHandler<ListFeedQuery> {
         : friendship.requesterId,
     );
 
-    return this.prisma.plan.findMany({
+    const rows = await this.prisma.plan.findMany({
       where: {
         deletedAt: null,
         isArchived: false,
@@ -42,7 +47,10 @@ export class ListFeedHandler implements IQueryHandler<ListFeedQuery> {
         likes: { where: { userId: query.userId }, select: { id: true } },
         _count: { select: { comments: true, likes: true } },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+      take: takeForPage(query.pagination),
+      ...cursorArgs(query.pagination),
     });
+    return paginateCursor(rows, query.pagination.limit);
   }
 }

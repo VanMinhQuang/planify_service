@@ -63,6 +63,7 @@ model User {
   receivedFriendRequests   Friendship[]             @relation("FriendshipAddressee")
   planComments             PlanComment[]
   planLikes                PlanLike[]
+  planCommentLikes         PlanCommentLike[]
 
   @@map("users")
 }
@@ -242,14 +243,32 @@ model PlanComment {
   id        String   @id @default(uuid())
   planId    String   @map("plan_id")
   userId    String   @map("user_id")
+  parentId  String?  @map("parent_id")
   content   String
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
   plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    PlanComment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   PlanComment[] @relation("CommentReplies")
+  likes     PlanCommentLike[]
 
   @@index([planId, createdAt])
+  @@index([planId, parentId, createdAt])
   @@map("plan_comments")
+}
+
+model PlanCommentLike {
+  id        String      @id @default(uuid())
+  commentId String     @map("comment_id")
+  userId    String     @map("user_id")
+  createdAt DateTime   @default(now()) @map("created_at")
+  comment   PlanComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([userId, createdAt])
+  @@map("plan_comment_likes")
 }
 
 model PlanLike {

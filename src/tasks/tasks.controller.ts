@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -14,6 +15,7 @@ import {
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { CreateTaskCommand } from './commands/impl/create-task.command';
 import { DeleteTaskCommand } from './commands/impl/delete-task.command';
 import { UpdateTaskCommand } from './commands/impl/update-task.command';
@@ -29,8 +31,12 @@ export class TasksController {
   ) {}
 
   @Get()
-  list(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.queryBus.execute(new ListTasksQuery(user.sub, planId));
+  list(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('planId') planId: string,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.queryBus.execute(new ListTasksQuery(user.sub, planId, pagination));
   }
 
   @Post()

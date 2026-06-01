@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { IsBoolean, IsOptional, IsString } from 'class-validator';
 import {
   CurrentUser,
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { NotificationsService } from './notifications.service';
 
 class PreferenceDto {
@@ -31,8 +32,11 @@ export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
   @Get('notifications')
-  list(@CurrentUser() user: CurrentUserPayload) {
-    return this.notificationsService.list(user.sub);
+  list(
+    @CurrentUser() user: CurrentUserPayload,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.notificationsService.list(user.sub, pagination);
   }
 
   @Patch('notifications/:notificationId/read')

@@ -16,6 +16,7 @@ import {
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { CreatePlanCommand } from './commands/impl/create-plan.command';
 import { DeletePlanCommand } from './commands/impl/delete-plan.command';
 import { SetPlanArchiveCommand } from './commands/impl/set-plan-archive.command';
@@ -37,9 +38,10 @@ export class PlansController {
     @CurrentUser() user: CurrentUserPayload,
     @Query('status') status?: PlanListStatus,
     @Query('category') category?: PlanCategory,
+    @Query() pagination?: PaginationQueryDto,
   ) {
     return this.queryBus.execute(
-      new ListPlansQuery(user.sub, { status, category }),
+      new ListPlansQuery(user.sub, { status, category }, pagination ?? new PaginationQueryDto()),
     );
   }
 

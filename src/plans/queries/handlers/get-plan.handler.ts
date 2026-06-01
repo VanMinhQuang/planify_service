@@ -12,17 +12,31 @@ export class GetPlanHandler implements IQueryHandler<GetPlanQuery> {
   ) {}
 
   async execute(query: GetPlanQuery) {
-    await this.membership.ensureCanViewPlan(query.planId, query.userId);
-    return this.prisma.plan.findUniqueOrThrow({
+    const visiblePlan = await this.membership.ensureCanViewPlan(
+      query.planId,
+      query.userId,
+    );
+    const isMember =
+      visiblePlan.ownerId === query.userId || visiblePlan.members.length > 0;
+
+    const plan = await this.prisma.plan.findUniqueOrThrow({
       where: { id: query.planId },
       include: {
-        members: { include: { user: { select: safeUserSelect } } },
-        tasks: true,
-        notes: true,
+        ...(isMember
+          ? {
+              members: { include: { user: { select: safeUserSelect } } },
+              tasks: true,
+              notes: true,
+              activities: { orderBy: { createdAt: 'desc' as const }, take: 30 },
+            }
+          : {}),
         likes: { where: { userId: query.userId }, select: { id: true } },
         _count: { select: { comments: true, likes: true } },
-        activities: { orderBy: { createdAt: 'desc' }, take: 30 },
       },
     });
+
+    return isMember
+      ? plan
+      : { ...plan, members: [], tasks: [], notes: [], activities: [] };
   }
 }

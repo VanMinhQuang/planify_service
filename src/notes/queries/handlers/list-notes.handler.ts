@@ -1,4 +1,9 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import {
+  cursorArgs,
+  paginateCursor,
+  takeForPage,
+} from '../../../common/pagination/pagination.dto';
 import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { MembershipService } from '../../../common/membership/membership.service';
 import { PrismaService } from '../../../common/prisma/prisma.service';
@@ -12,11 +17,14 @@ export class ListNotesHandler implements IQueryHandler<ListNotesQuery> {
   ) {}
 
   async execute(query: ListNotesQuery) {
-    await this.membership.ensureCanViewPlan(query.planId, query.userId);
-    return this.prisma.note.findMany({
+    await this.membership.ensureMember(query.planId, query.userId);
+    const rows = await this.prisma.note.findMany({
       where: { planId: query.planId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { creator: { select: safeUserSelect } },
+      take: takeForPage(query.pagination),
+      ...cursorArgs(query.pagination),
     });
+    return paginateCursor(rows, query.pagination.limit);
   }
 }

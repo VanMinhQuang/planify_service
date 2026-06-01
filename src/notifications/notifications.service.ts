@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { FirebaseAdminService } from '../common/firebase/firebase-admin.service';
+import {
+  cursorArgs,
+  paginateCursor,
+  PaginationQueryDto,
+  takeForPage,
+} from '../common/pagination/pagination.dto';
 import { PrismaService } from '../common/prisma/prisma.service';
 
 @Injectable()
@@ -12,12 +18,14 @@ export class NotificationsService {
     private readonly firebase: FirebaseAdminService,
   ) {}
 
-  list(userId: string) {
-    return this.prisma.notification.findMany({
+  async list(userId: string, pagination: PaginationQueryDto) {
+    const rows = await this.prisma.notification.findMany({
       where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: takeForPage(pagination),
+      ...cursorArgs(pagination),
     });
+    return paginateCursor(rows, pagination.limit);
   }
 
   markRead(userId: string, notificationId: string) {

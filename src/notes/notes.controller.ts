@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { CommandBus, QueryBus } from '@nestjs/cqrs';
@@ -14,6 +15,7 @@ import {
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
+import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { CreateNoteCommand } from './commands/impl/create-note.command';
 import { DeleteNoteCommand } from './commands/impl/delete-note.command';
 import { UpdateNoteCommand } from './commands/impl/update-note.command';
@@ -29,8 +31,12 @@ export class NotesController {
   ) {}
 
   @Get()
-  list(@CurrentUser() user: CurrentUserPayload, @Param('planId') planId: string) {
-    return this.queryBus.execute(new ListNotesQuery(user.sub, planId));
+  list(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('planId') planId: string,
+    @Query() pagination: PaginationQueryDto,
+  ) {
+    return this.queryBus.execute(new ListNotesQuery(user.sub, planId, pagination));
   }
 
   @Post()

@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
 import { PlanMemberRole } from '@prisma/client';
+import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { ActivityRequestedEvent } from '../../../common/events/impl/activity-requested.event';
 import { RealtimePlanEvent } from '../../../common/events/impl/realtime-plan.event';
 import { PrismaService } from '../../../common/prisma/prisma.service';
@@ -46,7 +47,17 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
         new RealtimePlanEvent(plan.id, 'feed:plan_shared', plan),
       );
     }
-    return plan;
+    return this.prisma.plan.findUniqueOrThrow({
+      where: { id: plan.id },
+      include: {
+        members: { include: { user: { select: safeUserSelect } } },
+        tasks: true,
+        notes: true,
+        activities: { orderBy: { createdAt: 'desc' }, take: 30 },
+        likes: { where: { userId }, select: { id: true } },
+        _count: { select: { comments: true, likes: true } },
+      },
+    });
   }
 
   private assertDateRange(startDate: string, endDate: string) {
