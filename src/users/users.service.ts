@@ -1,5 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { FriendshipStatus, PlanVisibility } from '@prisma/client';
+import {
+  FriendshipStatus,
+  PlanVisibility,
+  UploadedFileKind,
+} from '@prisma/client';
 import { safeUserSelect, UserResponseDto } from '../common/dto/user-response.dto';
 import { PrismaService } from '../common/prisma/prisma.service';
 
@@ -85,7 +89,13 @@ export class UsersService {
         isSharedToFeed: true,
         ...(isSelf ? {} : { OR: visibilityFilters }),
       },
-      include: { _count: { select: { comments: true, likes: true } } },
+      include: {
+        uploadedFiles: {
+          where: { kind: UploadedFileKind.PLAN_COVER },
+          orderBy: { createdAt: 'asc' },
+        },
+        _count: { select: { comments: true, likes: true } },
+      },
       orderBy: { updatedAt: 'desc' },
       take: 30,
     });

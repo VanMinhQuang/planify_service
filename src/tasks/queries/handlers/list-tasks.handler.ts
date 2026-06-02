@@ -17,12 +17,16 @@ export class ListTasksHandler implements IQueryHandler<ListTasksQuery> {
 
   async execute(query: ListTasksQuery) {
     await this.membership.ensureMember(query.planId, query.userId);
-    const rows = await this.prisma.task.findMany({
-      where: { planId: query.planId },
-      orderBy: [{ isDone: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
-      take: takeForPage(query.pagination),
-      ...cursorArgs(query.pagination),
-    });
-    return paginateCursor(rows, query.pagination.limit);
+    const where = { planId: query.planId };
+    const [rows, totalCount] = await Promise.all([
+      this.prisma.task.findMany({
+        where,
+        orderBy: [{ isDone: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+        take: takeForPage(query.pagination),
+        ...cursorArgs(query.pagination),
+      }),
+      this.prisma.task.count({ where }),
+    ]);
+    return paginateCursor(rows, query.pagination.limit, totalCount);
   }
 }

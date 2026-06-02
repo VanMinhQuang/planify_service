@@ -8,6 +8,7 @@
       "name": "Debug NestJS",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "start:debug"],
+      "envFile": "${workspaceFolder}/.env",
       "console": "integratedTerminal",
       "restart": true
     }

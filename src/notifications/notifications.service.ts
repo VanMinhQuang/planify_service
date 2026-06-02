@@ -19,13 +19,17 @@ export class NotificationsService {
   ) {}
 
   async list(userId: string, pagination: PaginationQueryDto) {
-    const rows = await this.prisma.notification.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: takeForPage(pagination),
-      ...cursorArgs(pagination),
-    });
-    return paginateCursor(rows, pagination.limit);
+    const where = { userId };
+    const [rows, totalCount] = await Promise.all([
+      this.prisma.notification.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: takeForPage(pagination),
+        ...cursorArgs(pagination),
+      }),
+      this.prisma.notification.count({ where }),
+    ]);
+    return paginateCursor(rows, pagination.limit, totalCount);
   }
 
   markRead(userId: string, notificationId: string) {
@@ -58,11 +62,73 @@ export class NotificationsService {
     userId: string,
     input: { token: string; platform: string },
   ) {
+    this.logger.log(
+      `Saving device token for user=${userId} platform=${input.platform} token=${this.maskToken(
+        input.token,
+      )}`,
+    );
     return this.prisma.deviceToken.upsert({
       where: { token: input.token },
       update: { userId, platform: input.platform },
       create: { userId, token: input.token, platform: input.platform },
     });
+  }
+
+  async createPlanInvitation(input: {
+    userId: string;
+    actorName: string;
+    planId: string;
+    planTitle: string;
+    inviteId: string;
+    code: string;
+  }) {
+    const [preference, devices] = await Promise.all([
+      this.prisma.notificationPreference.findUnique({
+        where: { userId: input.userId },
+      }),
+      this.prisma.deviceToken.findMany({
+        where: { userId: input.userId },
+        select: { token: true },
+      }),
+    ]);
+
+    if (preference?.collaborationAlerts === false) {
+      this.logger.log(
+        `Skipped plan invitation notification for user=${input.userId}: collaboration alerts disabled`,
+      );
+      return null;
+    }
+
+    const title = 'Plan invitation';
+    const body = `${input.actorName} invited you to ${input.planTitle}`;
+    const data = {
+      type: 'PLAN_INVITATION',
+      inviteId: input.inviteId,
+      planId: input.planId,
+      code: input.code,
+    };
+
+    const notification = await this.prisma.notification.create({
+      data: {
+        userId: input.userId,
+        title,
+        body,
+        data,
+      },
+    });
+
+    this.logger.log(
+      `Created plan invitation notification id=${notification.id} user=${input.userId} invite=${input.inviteId} devices=${devices.length}`,
+    );
+
+    await this.sendPush(
+      devices.map((device) => device.token),
+      title,
+      body,
+      data,
+    );
+
+    return notification;
   }
 
   @Cron('0 * * * *')
@@ -96,7 +162,7 @@ export class NotificationsService {
           continue;
         }
 
-        await this.prisma.notification.create({
+        const notification = await this.prisma.notification.create({
           data: {
             userId: member.userId,
             title: 'Plan reminder',
@@ -104,6 +170,10 @@ export class NotificationsService {
             data: { planId: plan.id },
           },
         });
+
+        this.logger.log(
+          `Created plan reminder notification id=${notification.id} user=${member.userId} plan=${plan.id} devices=${member.user.deviceTokens.length}`,
+        );
 
         await this.sendPush(
           member.user.deviceTokens.map((device) => device.token),
@@ -126,18 +196,54 @@ export class NotificationsService {
     body: string,
     data: Record<string, string>,
   ) {
-    if (tokens.length === 0 || !this.firebase.isConfigured()) {
+    if (tokens.length === 0) {
+      this.logger.log(`Skipped FCM send title="${title}": no device tokens`);
+      return;
+    }
+
+    if (!this.firebase.isConfigured()) {
+      this.logger.warn(
+        `Skipped FCM send title="${title}" tokens=${tokens.length}: Firebase admin is not configured`,
+      );
       return;
     }
 
     try {
-      await this.firebase.messaging().sendEachForMulticast({
+      this.logger.log(
+        `Sending FCM title="${title}" tokens=${tokens.length} sampleTokens=${tokens
+          .slice(0, 3)
+          .map((token) => this.maskToken(token))
+          .join(',')} data=${JSON.stringify(data)}`,
+      );
+
+      const response = await this.firebase.messaging().sendEachForMulticast({
         tokens,
         notification: { title, body },
         data,
       });
+
+      this.logger.log(
+        `FCM send complete title="${title}" success=${response.successCount} failure=${response.failureCount}`,
+      );
+
+      response.responses.forEach((result, index) => {
+        if (result.error) {
+          this.logger.warn(
+            `FCM token failed token=${this.maskToken(tokens[index])} code=${
+              result.error.code
+            } message=${result.error.message}`,
+          );
+        }
+      });
     } catch (error) {
       this.logger.warn(`Failed to send push: ${String(error)}`);
     }
+  }
+
+  private maskToken(token: string) {
+    if (token.length <= 12) {
+      return `${token.slice(0, 4)}...`;
+    }
+    return `${token.slice(0, 6)}...${token.slice(-4)}`;
   }
 }

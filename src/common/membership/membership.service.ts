@@ -86,6 +86,7 @@ export class MembershipService {
       where: { id: planId, ownerId: userId, deletedAt: null },
     });
 
+
     if (!plan) {
       throw new ForbiddenException('Only the plan owner can do this');
     }

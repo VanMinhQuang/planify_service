@@ -1,7 +1,7 @@
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EventBus } from '@nestjs/cqrs';
-import { UploadedFileKind } from '@prisma/client';
+import { UploadedFile, UploadedFileKind } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { mkdir, writeFile } from 'fs/promises';
 import { dirname, join } from 'path';
@@ -29,6 +29,7 @@ export class UploadsService {
       publicBaseUrl: string;
       endpoint?: string;
     },
+    options: { setAsCover?: boolean } = {},
   ) {
     this.assertImageUpload(file);
     await this.ensureUploadPermission(userId, input);
@@ -68,13 +69,42 @@ export class UploadsService {
     );
 
     const publicUrl = `${config.publicBaseUrl.replace(/\/$/, '')}/${objectPath}`;
-    return this.recordUpload(userId, {
+    return this.recordUpload(
+      userId,
+      {
       kind: input.kind,
       planId: input.planId,
       objectPath,
       publicUrl,
       sizeBytes: file.size,
-    });
+      },
+      options,
+    );
+  }
+
+  async r2UploadMany(
+    userId: string,
+    input: { kind: UploadedFileKind; planId?: string },
+    files: Express.Multer.File[],
+    config: {
+      accountId: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      bucket: string;
+      publicBaseUrl: string;
+      endpoint?: string;
+    },
+  ) {
+    this.assertPlanImageBatch(input, files);
+    const uploadedFiles: UploadedFile[] = [];
+    for (const [index, file] of files.entries()) {
+      uploadedFiles.push(
+        await this.r2Upload(userId, input, file, config, {
+          setAsCover: index === 0,
+        }),
+      );
+    }
+    return { files: uploadedFiles };
   }
 
   async iisUpload(
@@ -82,6 +112,7 @@ export class UploadsService {
     input: { kind: UploadedFileKind; planId?: string },
     file: Express.Multer.File,
     config: { uploadRoot: string; publicBaseUrl: string },
+    options: { setAsCover?: boolean } = {},
   ) {
     this.assertImageUpload(file);
     await this.ensureUploadPermission(userId, input);
@@ -93,13 +124,50 @@ export class UploadsService {
     await writeFile(fullPath, file.buffer);
 
     const publicUrl = `${config.publicBaseUrl.replace(/\/$/, '')}/${objectPath}`;
-    return this.recordUpload(userId, {
-      kind: input.kind,
-      planId: input.planId,
-      objectPath,
-      publicUrl,
-      sizeBytes: file.size,
-    });
+    return this.recordUpload(
+      userId,
+      {
+        kind: input.kind,
+        planId: input.planId,
+        objectPath,
+        publicUrl,
+        sizeBytes: file.size,
+      },
+      options,
+    );
+  }
+
+  async iisUploadMany(
+    userId: string,
+    input: { kind: UploadedFileKind; planId?: string },
+    files: Express.Multer.File[],
+    config: { uploadRoot: string; publicBaseUrl: string },
+  ) {
+    this.assertPlanImageBatch(input, files);
+    const uploadedFiles: UploadedFile[] = [];
+    for (const [index, file] of files.entries()) {
+      uploadedFiles.push(
+        await this.iisUpload(userId, input, file, config, {
+          setAsCover: index === 0,
+        }),
+      );
+    }
+    return { files: uploadedFiles };
+  }
+
+  private assertPlanImageBatch(
+    input: { kind: UploadedFileKind; planId?: string },
+    files: Express.Multer.File[],
+  ) {
+    if (input.kind !== UploadedFileKind.PLAN_COVER) {
+      throw new BadRequestException('Multiple upload supports plan images only');
+    }
+    if (!files.length) {
+      throw new BadRequestException('At least one image is required');
+    }
+    if (files.length > 10) {
+      throw new BadRequestException('Upload up to 10 images at a time');
+    }
   }
 
   private assertImageUpload(file: Express.Multer.File) {
@@ -147,6 +215,7 @@ export class UploadsService {
       planId?: string;
       sizeBytes?: number;
     },
+    options: { setAsCover?: boolean } = {},
   ) {
     const uploadedFile = await this.prisma.uploadedFile.create({
       data: {
@@ -166,7 +235,11 @@ export class UploadsService {
       });
     }
 
-    if (input.kind === UploadedFileKind.PLAN_COVER && input.planId) {
+    if (
+      input.kind === UploadedFileKind.PLAN_COVER &&
+      input.planId &&
+      options.setAsCover !== false
+    ) {
       const plan = await this.prisma.plan.update({
         where: { id: input.planId },
         data: { coverImageUrl: input.publicUrl },

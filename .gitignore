@@ -6,3 +6,6 @@ dist/
 !.env.docker.example
 coverage/
 *.log
+*firebase-adminsdk*.json
+firebase-service-account*.json
+service-account*.json

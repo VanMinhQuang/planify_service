@@ -184,6 +184,59 @@ http://localhost:3000/api/v1
 All endpoints below need `Authorization: Bearer <access-token>` unless marked
 public.
 
+### Cursor Paging
+
+List endpoints return cursor-paged data:
+
+```json
+{
+  "items": [],
+  "pageInfo": {
+    "limit": 20,
+    "nextCursor": "last-item-id",
+    "hasNextPage": true,
+    "totalCount": 128
+  }
+}
+```
+
+First page:
+
+```text
+GET /api/v1/feed?limit=20
+```
+
+Next page:
+
+```text
+GET /api/v1/feed?limit=20&cursor=last-item-id
+```
+
+Rules:
+
+- `limit` defaults to `20`.
+- `limit` must be between `1` and `50`.
+- `cursor` is the last item `id` from the previous response.
+- Use `pageInfo.nextCursor` only when `pageInfo.hasNextPage=true`.
+- `pageInfo.totalCount` is the total matching rows for the current filters,
+  not just current page size.
+
+Paged endpoints:
+
+```text
+GET /feed
+GET /plans
+GET /notifications
+GET /plans/:planId/tasks
+GET /plans/:planId/notes
+GET /plans/:planId/comments
+GET /plans/:planId/activity
+```
+
+Cursor paging is different from `page/pageSize`: it continues after a known
+item id, so feed/notifications/comments avoid missing or duplicated rows when
+new rows are added while the user scrolls.
+
 ### Auth
 
 | Method | Path | Purpose |
@@ -201,7 +254,7 @@ public.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans` | List own + joined plans. Supports `status=upcoming|past|archived`, `category=TRAVEL|EVENT|WORK|PERSONAL`. |
+| `GET` | `/plans` | Cursor-paged list of own + joined plans. Supports `status=upcoming|past|archived`, `category=TRAVEL|EVENT|WORK|PERSONAL`. |
 | `POST` | `/plans` | Create plan. Supports `visibility=PRIVATE|FRIENDS|PUBLIC` and `isSharedToFeed`. |
 | `GET` | `/plans/:planId` | Get plan detail if user can view it. |
 | `PATCH` | `/plans/:planId` | Update plan. Owner can change privacy/archive/feed; editor can update content. |
@@ -229,7 +282,7 @@ Plan member roles:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans/:planId/tasks` | List tasks if user can view plan. |
+| `GET` | `/plans/:planId/tasks` | Cursor-paged list of tasks if user can view plan. |
 | `POST` | `/plans/:planId/tasks` | Create task. Editor/owner only. |
 | `PATCH` | `/plans/:planId/tasks/:taskId` | Update task title/done/assignee/due date. Editor/owner only. |
 | `DELETE` | `/plans/:planId/tasks/:taskId` | Delete task. Editor/owner only. |
@@ -238,7 +291,7 @@ Plan member roles:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans/:planId/notes` | List notes if user can view plan. |
+| `GET` | `/plans/:planId/notes` | Cursor-paged list of notes if user can view plan. |
 | `POST` | `/plans/:planId/notes` | Create note. Editor/owner only. |
 | `PATCH` | `/plans/:planId/notes/:noteId` | Update note. Editor/owner only. |
 | `DELETE` | `/plans/:planId/notes/:noteId` | Delete note. Editor/owner only. |
@@ -259,7 +312,7 @@ Plan member roles:
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/feed` | List shared feed plans from self, joined plans, and accepted friends. |
+| `GET` | `/feed` | Cursor-paged list of shared feed plans from self, joined plans, and accepted friends. |
 
 Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should use
 `GET /plans`, not `/feed`.
@@ -284,7 +337,7 @@ Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should us
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans/:planId/comments` | List top-level comments with nested one-level replies, like counts, reply counts, and current-user liked state. |
+| `GET` | `/plans/:planId/comments` | Cursor-paged list of top-level comments with nested one-level replies, like counts, reply counts, and current-user liked state. |
 | `POST` | `/plans/:planId/comments` | Add text comment, or reply with `parentCommentId`. |
 | `DELETE` | `/plans/:planId/comments/:commentId` | Delete own comment, or owner deletes any comment on own plan. |
 | `POST` | `/plans/:planId/comments/:commentId/likes` | Like a comment or reply. |
@@ -308,8 +361,8 @@ liked that plan.
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/plans/:planId/activity` | List plan activity timeline if user can view plan. |
-| `GET` | `/notifications` | List current user's notifications. |
+| `GET` | `/plans/:planId/activity` | Cursor-paged plan activity timeline if user can view plan. |
+| `GET` | `/notifications` | Cursor-paged list of current user's notifications. |
 | `PATCH` | `/notifications/:notificationId/read` | Mark notification as read. |
 | `GET` | `/notification-preferences` | Get notification settings. |
 | `PATCH` | `/notification-preferences` | Update notification settings. |
@@ -407,7 +460,22 @@ Auth responses are shaped through DTOs and return only safe user fields:
 id, name, email, phone, avatarUrl, createdAt
 ```
 
-To verify Firebase Auth tokens, set `FIREBASE_SERVICE_ACCOUNT_JSON` in `.env`.
+To verify Firebase Auth tokens and send FCM notifications, configure Firebase
+Admin with one of these options:
+
+```text
+FIREBASE_SERVICE_ACCOUNT_PATH=C:\path\to\firebase-service-account.json
+```
+
+or paste the service-account JSON into one line:
+
+```text
+FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account","project_id":"...","private_key":"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n","client_email":"..."}
+```
+
+For Docker, either set `FIREBASE_SERVICE_ACCOUNT_JSON` in `.env.docker`, or
+mount the JSON file into the container and set `FIREBASE_SERVICE_ACCOUNT_PATH`
+to that container path.
 
 For IIS local hosting, see [iis/README.md](iis/README.md). The recommended
 setup is IIS as a reverse proxy to the Node process so REST, Swagger, uploads,

@@ -1,5 +1,9 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { FriendshipStatus } from '@prisma/client';
+import {
+  FriendshipStatus,
+  PlanVisibility,
+  UploadedFileKind,
+} from '@prisma/client';
 import {
   cursorArgs,
   paginateCursor,
@@ -27,30 +31,40 @@ export class ListFeedHandler implements IQueryHandler<ListFeedQuery> {
         : friendship.requesterId,
     );
 
-    const rows = await this.prisma.plan.findMany({
-      where: {
-        deletedAt: null,
-        isArchived: false,
-        isSharedToFeed: true,
-        OR: [
-          { ownerId: query.userId },
-          { members: { some: { userId: query.userId } } },
-          {
+    const where = {
+      deletedAt: null,
+      isArchived: false,
+      isSharedToFeed: true,
+      OR: [
+        { ownerId: query.userId },
+        { members: { some: { userId: query.userId } } },
+        {
             ownerId: { in: friendIds },
-            visibility: { in: ['FRIENDS', 'PUBLIC'] },
+            visibility: {
+              in: [PlanVisibility.FRIENDS, PlanVisibility.PUBLIC],
+            },
+        },
+      ],
+    };
+    const [rows, totalCount] = await Promise.all([
+      this.prisma.plan.findMany({
+        where,
+        include: {
+          owner: { select: safeUserSelect },
+          members: { include: { user: { select: safeUserSelect } } },
+          uploadedFiles: {
+            where: { kind: UploadedFileKind.PLAN_COVER },
+            orderBy: { createdAt: 'asc' },
           },
-        ],
-      },
-      include: {
-        owner: { select: safeUserSelect },
-        members: { include: { user: { select: safeUserSelect } } },
-        likes: { where: { userId: query.userId }, select: { id: true } },
-        _count: { select: { comments: true, likes: true } },
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: takeForPage(query.pagination),
-      ...cursorArgs(query.pagination),
-    });
-    return paginateCursor(rows, query.pagination.limit);
+          likes: { where: { userId: query.userId }, select: { id: true } },
+          _count: { select: { comments: true, likes: true } },
+        },
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        take: takeForPage(query.pagination),
+        ...cursorArgs(query.pagination),
+      }),
+      this.prisma.plan.count({ where }),
+    ]);
+    return paginateCursor(rows, query.pagination.limit, totalCount);
   }
 }

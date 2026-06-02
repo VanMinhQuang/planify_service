@@ -32,6 +32,12 @@ enum FriendshipStatus {
   BLOCKED
 }
 
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
 enum UploadedFileKind {
   AVATAR
   PLAN_COVER
@@ -64,6 +70,8 @@ model User {
   planComments             PlanComment[]
   planLikes                PlanLike[]
   planCommentLikes         PlanCommentLike[]
+  createdInviteCodes       InviteCode[]             @relation("InviteCreator")
+  receivedInviteCodes      InviteCode[]             @relation("InviteReceiver")
 
   @@map("users")
 }
@@ -161,13 +169,22 @@ model Activity {
 }
 
 model InviteCode {
-  id        String    @id @default(uuid())
-  code      String    @unique
-  planId    String    @map("plan_id")
-  createdBy String    @map("created_by")
-  expiresAt DateTime? @map("expires_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  plan      Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id          String       @id @default(uuid())
+  code        String       @unique
+  planId      String       @map("plan_id")
+  createdBy   String       @map("created_by")
+  inviteeId   String?      @map("invitee_id")
+  role        PlanMemberRole @default(EDITOR)
+  status      InviteStatus @default(PENDING)
+  expiresAt   DateTime?    @map("expires_at")
+  respondedAt DateTime?    @map("responded_at")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  plan        Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator     User         @relation("InviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  invitee     User?        @relation("InviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@index([inviteeId, status, createdAt])
+  @@index([createdBy, createdAt])
 
   @@map("invite_codes")
 }
@@ -220,6 +237,7 @@ model UploadedFile {
   user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   plan       Plan?            @relation(fields: [planId], references: [id], onDelete: Cascade)
 
+  @@index([planId, kind, createdAt])
   @@map("uploaded_files")
 }
 

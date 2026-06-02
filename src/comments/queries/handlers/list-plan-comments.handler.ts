@@ -20,25 +20,29 @@ export class ListPlanCommentsHandler
 
   async execute(query: ListPlanCommentsQuery) {
     await this.membership.ensureCanViewPlan(query.planId, query.userId);
-    const rows = await this.prisma.planComment.findMany({
-      where: { planId: query.planId, parentId: null },
-      include: {
-        user: { select: safeUserSelect },
-        likes: { where: { userId: query.userId }, select: { id: true } },
-        replies: {
-          include: {
-            user: { select: safeUserSelect },
-            likes: { where: { userId: query.userId }, select: { id: true } },
-            _count: { select: { likes: true, replies: true } },
+    const where = { planId: query.planId, parentId: null };
+    const [rows, totalCount] = await Promise.all([
+      this.prisma.planComment.findMany({
+        where,
+        include: {
+          user: { select: safeUserSelect },
+          likes: { where: { userId: query.userId }, select: { id: true } },
+          replies: {
+            include: {
+              user: { select: safeUserSelect },
+              likes: { where: { userId: query.userId }, select: { id: true } },
+              _count: { select: { likes: true, replies: true } },
+            },
+            orderBy: { createdAt: 'asc' },
           },
-          orderBy: { createdAt: 'asc' },
+          _count: { select: { likes: true, replies: true } },
         },
-        _count: { select: { likes: true, replies: true } },
-      },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: takeForPage(query.pagination),
-      ...cursorArgs(query.pagination),
-    });
-    return paginateCursor(rows, query.pagination.limit);
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: takeForPage(query.pagination),
+        ...cursorArgs(query.pagination),
+      }),
+      this.prisma.planComment.count({ where }),
+    ]);
+    return paginateCursor(rows, query.pagination.limit, totalCount);
   }
 }

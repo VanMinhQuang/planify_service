@@ -18,13 +18,17 @@ export class ListNotesHandler implements IQueryHandler<ListNotesQuery> {
 
   async execute(query: ListNotesQuery) {
     await this.membership.ensureMember(query.planId, query.userId);
-    const rows = await this.prisma.note.findMany({
-      where: { planId: query.planId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      include: { creator: { select: safeUserSelect } },
-      take: takeForPage(query.pagination),
-      ...cursorArgs(query.pagination),
-    });
-    return paginateCursor(rows, query.pagination.limit);
+    const where = { planId: query.planId };
+    const [rows, totalCount] = await Promise.all([
+      this.prisma.note.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        include: { creator: { select: safeUserSelect } },
+        take: takeForPage(query.pagination),
+        ...cursorArgs(query.pagination),
+      }),
+      this.prisma.note.count({ where }),
+    ]);
+    return paginateCursor(rows, query.pagination.limit, totalCount);
   }
 }

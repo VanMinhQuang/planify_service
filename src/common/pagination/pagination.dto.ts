@@ -21,6 +21,7 @@ export type PageInfo = {
   limit: number;
   nextCursor: string | null;
   hasNextPage: boolean;
+  totalCount: number;
 };
 
 export type PaginatedResponse<T> = {
@@ -32,7 +33,9 @@ export function takeForPage(pagination: PaginationQueryDto) {
   return pagination.limit + 1;
 }
 
-export function cursorArgs(pagination: PaginationQueryDto): Record<string, unknown> {
+export function cursorArgs(
+  pagination: PaginationQueryDto,
+): Record<string, unknown> {
   return pagination.cursor
     ? { cursor: { id: pagination.cursor }, skip: 1 }
     : {};
@@ -41,6 +44,7 @@ export function cursorArgs(pagination: PaginationQueryDto): Record<string, unkno
 export function paginateCursor<T extends { id: string }>(
   rows: T[],
   limit: number,
+  totalCount: number,
 ): PaginatedResponse<T> {
   const hasNextPage = rows.length > limit;
   const items = hasNextPage ? rows.slice(0, limit) : rows;
@@ -50,6 +54,7 @@ export function paginateCursor<T extends { id: string }>(
       limit,
       nextCursor: hasNextPage ? items.at(-1)?.id ?? null : null,
       hasNextPage,
+      totalCount,
     },
   };
 }

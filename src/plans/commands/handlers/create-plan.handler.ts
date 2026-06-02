@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
-import { PlanMemberRole } from '@prisma/client';
+import { PlanMemberRole, UploadedFileKind } from '@prisma/client';
 import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { ActivityRequestedEvent } from '../../../common/events/impl/activity-requested.event';
 import { RealtimePlanEvent } from '../../../common/events/impl/realtime-plan.event';
@@ -54,6 +54,10 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
         tasks: true,
         notes: true,
         activities: { orderBy: { createdAt: 'desc' }, take: 30 },
+        uploadedFiles: {
+          where: { kind: UploadedFileKind.PLAN_COVER },
+          orderBy: { createdAt: 'asc' },
+        },
         likes: { where: { userId }, select: { id: true } },
         _count: { select: { comments: true, likes: true } },
       },

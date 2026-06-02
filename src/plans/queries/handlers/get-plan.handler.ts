@@ -1,4 +1,5 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
+import { UploadedFileKind } from '@prisma/client';
 import { safeUserSelect } from '../../../common/dto/user-response.dto';
 import { MembershipService } from '../../../common/membership/membership.service';
 import { PrismaService } from '../../../common/prisma/prisma.service';
@@ -31,6 +32,10 @@ export class GetPlanHandler implements IQueryHandler<GetPlanQuery> {
             }
           : {}),
         likes: { where: { userId: query.userId }, select: { id: true } },
+        uploadedFiles: {
+          where: { kind: UploadedFileKind.PLAN_COVER },
+          orderBy: { createdAt: 'asc' },
+        },
         _count: { select: { comments: true, likes: true } },
       },
     });

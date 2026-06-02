@@ -1,10 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   GoneException,
   NotFoundException,
 } from '@nestjs/common';
 import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs';
-import { PlanMemberRole } from '@prisma/client';
+import { InviteStatus, PlanMemberRole } from '@prisma/client';
 import { ActivityRequestedEvent } from '../../../common/events/impl/activity-requested.event';
 import { RealtimePlanEvent } from '../../../common/events/impl/realtime-plan.event';
 import { MembershipService } from '../../../common/membership/membership.service';
@@ -25,17 +26,42 @@ export class JoinInviteHandler implements ICommandHandler<JoinInviteCommand> {
     if (memberCount >= 20) {
       throw new BadRequestException('Plan member limit reached');
     }
+    if (invite.inviteeId && invite.inviteeId !== command.userId) {
+      throw new ForbiddenException('This invitation belongs to another user');
+    }
+    if (invite.status === InviteStatus.DECLINED) {
+      throw new BadRequestException('Invitation was declined');
+    }
 
-    const membership = await this.prisma.planMember.upsert({
-      where: {
-        planId_userId: { planId: invite.planId, userId: command.userId },
-      },
-      update: {},
-      create: {
-        planId: invite.planId,
-        userId: command.userId,
-        role: PlanMemberRole.EDITOR,
-      },
+    const role =
+      invite.inviteeId && invite.role !== PlanMemberRole.OWNER
+        ? invite.role
+        : PlanMemberRole.EDITOR;
+
+    const membership = await this.prisma.$transaction(async (tx) => {
+      const createdMembership = await tx.planMember.upsert({
+        where: {
+          planId_userId: { planId: invite.planId, userId: command.userId },
+        },
+        update: {},
+        create: {
+          planId: invite.planId,
+          userId: command.userId,
+          role,
+        },
+      });
+
+      if (invite.inviteeId) {
+        await tx.inviteCode.update({
+          where: { id: invite.id },
+          data: {
+            status: InviteStatus.ACCEPTED,
+            respondedAt: new Date(),
+          },
+        });
+      }
+
+      return createdMembership;
     });
 
     this.eventBus.publish(
