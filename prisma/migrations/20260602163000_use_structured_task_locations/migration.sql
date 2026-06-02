@@ -1,0 +1,4 @@
+ALTER TABLE "tasks" DROP COLUMN IF EXISTS "location";
+ALTER TABLE "tasks" ADD COLUMN "location_name" TEXT;
+ALTER TABLE "tasks" ADD COLUMN "location_lat" DOUBLE PRECISION;
+ALTER TABLE "tasks" ADD COLUMN "location_lng" DOUBLE PRECISION;

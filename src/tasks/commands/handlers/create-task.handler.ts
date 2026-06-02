@@ -24,6 +24,10 @@ export class CreateTaskHandler implements ICommandHandler<CreateTaskCommand> {
       data: {
         planId,
         title: input.title,
+        description: input.description,
+        locationName: input.locationName,
+        locationLat: input.locationLat,
+        locationLng: input.locationLng,
         assignedTo: input.assignedTo,
         dueDate: input.dueDate ? new Date(input.dueDate) : undefined,
         createdBy: userId,

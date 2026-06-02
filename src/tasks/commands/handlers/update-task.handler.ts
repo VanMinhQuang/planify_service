@@ -26,6 +26,10 @@ export class UpdateTaskHandler implements ICommandHandler<UpdateTaskCommand> {
       where: { id: taskId },
       data: {
         title: input.title,
+        description: input.description,
+        locationName: input.locationName,
+        locationLat: input.locationLat,
+        locationLng: input.locationLng,
         isDone: input.isDone,
         assignedTo: input.assignedTo,
         dueDate: input.dueDate ? new Date(input.dueDate) : undefined,

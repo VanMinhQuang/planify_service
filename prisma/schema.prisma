@@ -123,18 +123,22 @@ model PlanMember {
 }
 
 model Task {
-  id         String    @id @default(uuid())
-  planId     String    @map("plan_id")
-  title      String
-  isDone     Boolean   @default(false) @map("is_done")
-  assignedTo String?   @map("assigned_to")
-  dueDate    DateTime? @map("due_date")
-  createdBy  String    @map("created_by")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
-  plan       Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
-  creator    User      @relation("TasksCreated", fields: [createdBy], references: [id])
-  assignee   User?     @relation("TasksAssigned", fields: [assignedTo], references: [id])
+  id           String    @id @default(uuid())
+  planId       String    @map("plan_id")
+  title        String
+  description  String?
+  locationName String?   @map("location_name")
+  locationLat  Float?    @map("location_lat")
+  locationLng  Float?    @map("location_lng")
+  isDone       Boolean   @default(false) @map("is_done")
+  assignedTo   String?   @map("assigned_to")
+  dueDate      DateTime? @map("due_date")
+  createdBy    String    @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  plan         Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator      User      @relation("TasksCreated", fields: [createdBy], references: [id])
+  assignee     User?     @relation("TasksAssigned", fields: [assignedTo], references: [id])
 
   @@index([planId, isDone, createdAt])
   @@map("tasks")
