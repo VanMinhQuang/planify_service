@@ -18,17 +18,49 @@ export class ListNotesHandler implements IQueryHandler<ListNotesQuery> {
 
   async execute(query: ListNotesQuery) {
     await this.membership.ensureMember(query.planId, query.userId);
-    const where = { planId: query.planId };
+    const filters = query.query;
+    const createdAt =
+      filters.from || filters.to
+        ? {
+            ...(filters.from ? { gte: new Date(filters.from) } : {}),
+            ...(filters.to ? { lte: new Date(filters.to) } : {}),
+          }
+        : undefined;
+    const where = {
+      planId: query.planId,
+      ...(filters.q
+        ? {
+            OR: [
+              { topic: { contains: filters.q, mode: 'insensitive' as const } },
+              {
+                content: {
+                  contains: filters.q,
+                  mode: 'insensitive' as const,
+                },
+              },
+            ],
+          }
+        : {}),
+      ...(filters.type ? { type: filters.type } : {}),
+      ...(filters.assignedTo ? { assignedTo: filters.assignedTo } : {}),
+      ...(filters.taskId ? { taskId: filters.taskId } : {}),
+      ...(filters.createdBy ? { createdBy: filters.createdBy } : {}),
+      ...(createdAt ? { createdAt } : {}),
+    };
     const [rows, totalCount] = await Promise.all([
       this.prisma.note.findMany({
         where,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        include: { creator: { select: safeUserSelect } },
-        take: takeForPage(query.pagination),
-        ...cursorArgs(query.pagination),
+        include: {
+          creator: { select: safeUserSelect },
+          assignee: { select: safeUserSelect },
+          task: { select: { id: true, title: true } },
+        },
+        take: takeForPage(filters),
+        ...cursorArgs(filters),
       }),
       this.prisma.note.count({ where }),
     ]);
-    return paginateCursor(rows, query.pagination.limit, totalCount);
+    return paginateCursor(rows, filters.limit, totalCount);
   }
 }

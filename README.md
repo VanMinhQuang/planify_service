@@ -18,6 +18,9 @@ NestJS backend for Planify.
 
 ## Setup
 
+Logging/performance notes live in
+[PERFORMANCE_AND_LOGGING_README.md](PERFORMANCE_AND_LOGGING_README.md).
+
 ### Docker
 
 Recommended for local backend testing:
@@ -94,11 +97,11 @@ docker compose up --build
 
 Seeded users:
 
-| ID | Name | Phone | Password | Note |
-|---|---|---|---|---|
-| `demo-user-alice` | Alice Planner | `0919123124` | `password123` | Owns public Da Lat plan. |
-| `demo-user-bob` | Bob Traveler | `0919123125` | `password123` | Owns friends-only birthday plan. |
-| `demo-user-cara` | Cara Organizer | `0919123126` | `password123` | Owns private weekly plan. |
+| ID                | Name           | Phone        | Password      | Note                             |
+| ----------------- | -------------- | ------------ | ------------- | -------------------------------- |
+| `demo-user-alice` | Alice Planner  | `0919123124` | `password123` | Owns public Da Lat plan.         |
+| `demo-user-bob`   | Bob Traveler   | `0919123125` | `password123` | Owns friends-only birthday plan. |
+| `demo-user-cara`  | Cara Organizer | `0919123126` | `password123` | Owns private weekly plan.        |
 
 Login through Swagger/mobile:
 
@@ -115,11 +118,11 @@ Alice's Da Lat plan. Use Cara to test private plan/calendar behavior.
 
 Seeded plans:
 
-| ID | Plan | Owner | Visibility | Feed | Likes | Comments |
-|---|---|---|---|---|---:|---:|
-| `demo-plan-dalat` | Da Lat Weekend | Alice | `PUBLIC` | yes | 2 | 1 |
-| `demo-plan-birthday` | Birthday Picnic | Bob | `FRIENDS` | yes | 1 | 1 |
-| `demo-plan-weekly` | Weekly Reset | Cara | `PRIVATE` | no | 0 | 0 |
+| ID                   | Plan            | Owner | Visibility | Feed | Likes | Comments |
+| -------------------- | --------------- | ----- | ---------- | ---- | ----: | -------: |
+| `demo-plan-dalat`    | Da Lat Weekend  | Alice | `PUBLIC`   | yes  |     2 |        1 |
+| `demo-plan-birthday` | Birthday Picnic | Bob   | `FRIENDS`  | yes  |     1 |        1 |
+| `demo-plan-weekly`   | Weekly Reset    | Cara  | `PRIVATE`  | no   |     0 |        0 |
 
 Seeded relationships:
 
@@ -239,119 +242,119 @@ new rows are added while the user scrolls.
 
 ### Auth
 
-| Method | Path | Purpose |
-|---|---|---|
-| `POST` | `/auth/firebase` | Login/register with Firebase Auth ID token. Backend returns JWT pair. |
-| `POST` | `/auth/google` | Legacy alias for Firebase Auth token login. |
-| `POST` | `/auth/phone/register` | Create user with phone + password. |
-| `POST` | `/auth/phone/login` | Login with phone + password. |
-| `POST` | `/auth/refresh` | Exchange refresh token for new access token. |
-| `POST` | `/auth/logout` | Clear stored refresh token. |
-| `GET` | `/me` | Get current user profile. |
-| `PATCH` | `/me` | Update current user name/avatar. |
+| Method  | Path                   | Purpose                                                               |
+| ------- | ---------------------- | --------------------------------------------------------------------- |
+| `POST`  | `/auth/firebase`       | Login/register with Firebase Auth ID token. Backend returns JWT pair. |
+| `POST`  | `/auth/google`         | Legacy alias for Firebase Auth token login.                           |
+| `POST`  | `/auth/phone/register` | Create user with phone + password.                                    |
+| `POST`  | `/auth/phone/login`    | Login with phone + password.                                          |
+| `POST`  | `/auth/refresh`        | Exchange refresh token for new access token.                          |
+| `POST`  | `/auth/logout`         | Clear stored refresh token.                                           |
+| `GET`   | `/me`                  | Get current user profile.                                             |
+| `PATCH` | `/me`                  | Update current user name/avatar.                                      |
 
 ### Plans
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans` | Cursor-paged list of own + joined plans. Supports `status=upcoming|past|archived`, `category=TRAVEL|EVENT|WORK|PERSONAL`. |
-| `POST` | `/plans` | Create plan. Supports `visibility=PRIVATE|FRIENDS|PUBLIC` and `isSharedToFeed`. |
-| `GET` | `/plans/:planId` | Get plan detail if user can view it. |
-| `PATCH` | `/plans/:planId` | Update plan. Owner can change privacy/archive/feed; editor can update content. |
-| `DELETE` | `/plans/:planId` | Soft-delete plan. Owner only. |
-| `POST` | `/plans/:planId/archive` | Archive plan. Owner only. |
-| `POST` | `/plans/:planId/restore` | Restore archived plan. Owner only. |
+| Method   | Path                     | Purpose                                                                        |
+| -------- | ------------------------ | ------------------------------------------------------------------------------ | ------- | --------------------------- | ----- | ---- | ---------- |
+| `GET`    | `/plans`                 | Cursor-paged list of own + joined plans. Supports `status=upcoming             | past    | archived`, `category=TRAVEL | EVENT | WORK | PERSONAL`. |
+| `POST`   | `/plans`                 | Create plan. Supports `visibility=PRIVATE                                      | FRIENDS | PUBLIC`and`isSharedToFeed`. |
+| `GET`    | `/plans/:planId`         | Get plan detail if user can view it.                                           |
+| `PATCH`  | `/plans/:planId`         | Update plan. Owner can change privacy/archive/feed; editor can update content. |
+| `DELETE` | `/plans/:planId`         | Soft-delete plan. Owner only.                                                  |
+| `POST`   | `/plans/:planId/archive` | Archive plan. Owner only.                                                      |
+| `POST`   | `/plans/:planId/restore` | Restore archived plan. Owner only.                                             |
 
 Plan privacy:
 
-| Visibility | Who can view |
-|---|---|
-| `PRIVATE` | Owner + members only. |
-| `FRIENDS` | Owner + members + accepted friends of owner. |
-| `PUBLIC` | Any authenticated user. |
+| Visibility | Who can view                                 |
+| ---------- | -------------------------------------------- |
+| `PRIVATE`  | Owner + members only.                        |
+| `FRIENDS`  | Owner + members + accepted friends of owner. |
+| `PUBLIC`   | Any authenticated user.                      |
 
 Plan member roles:
 
-| Role | Power |
-|---|---|
-| `OWNER` | Full control: delete, archive, privacy, feed share, member roles. |
-| `EDITOR` | Edit plan content, tasks, notes. |
-| `VIEWER` | View and comment only. |
+| Role     | Power                                                             |
+| -------- | ----------------------------------------------------------------- |
+| `OWNER`  | Full control: delete, archive, privacy, feed share, member roles. |
+| `EDITOR` | Edit plan content, tasks, notes.                                  |
+| `VIEWER` | View and comment only.                                            |
 
 ### Tasks
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/tasks` | Cursor-paged list of tasks if user can view plan. |
-| `POST` | `/plans/:planId/tasks` | Create task. Editor/owner only. |
-| `PATCH` | `/plans/:planId/tasks/:taskId` | Update task title/done/assignee/due date. Editor/owner only. |
-| `DELETE` | `/plans/:planId/tasks/:taskId` | Delete task. Editor/owner only. |
+| Method   | Path                           | Purpose                                                      |
+| -------- | ------------------------------ | ------------------------------------------------------------ |
+| `GET`    | `/plans/:planId/tasks`         | Cursor-paged list of tasks if user can view plan.            |
+| `POST`   | `/plans/:planId/tasks`         | Create task. Editor/owner only.                              |
+| `PATCH`  | `/plans/:planId/tasks/:taskId` | Update task title/done/assignee/due date. Editor/owner only. |
+| `DELETE` | `/plans/:planId/tasks/:taskId` | Delete task. Editor/owner only.                              |
 
 ### Notes
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/notes` | Cursor-paged list of notes if user can view plan. |
-| `POST` | `/plans/:planId/notes` | Create note. Editor/owner only. |
-| `PATCH` | `/plans/:planId/notes/:noteId` | Update note. Editor/owner only. |
-| `DELETE` | `/plans/:planId/notes/:noteId` | Delete note. Editor/owner only. |
+| Method   | Path                           | Purpose                                           |
+| -------- | ------------------------------ | ------------------------------------------------- |
+| `GET`    | `/plans/:planId/notes`         | Cursor-paged list of notes if user can view plan. |
+| `POST`   | `/plans/:planId/notes`         | Create note. Editor/owner only.                   |
+| `PATCH`  | `/plans/:planId/notes/:noteId` | Update note. Editor/owner only.                   |
+| `DELETE` | `/plans/:planId/notes/:noteId` | Delete note. Editor/owner only.                   |
 
 ### Members + Invites
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/members` | List plan members. Members only. |
-| `DELETE` | `/plans/:planId/members/:userId` | Remove member. Owner only. |
-| `PATCH` | `/plans/:planId/members/:userId/role` | Change member role to `EDITOR` or `VIEWER`. Owner only. |
-| `POST` | `/plans/:planId/leave` | Leave joined plan. Owner cannot leave own plan. |
-| `POST` | `/plans/:planId/invites` | Create invite link/code. Owner only. |
-| `GET` | `/invites/:code` | Preview invite target. |
-| `POST` | `/invites/:code/join` | Join plan from invite. |
+| Method   | Path                                  | Purpose                                                 |
+| -------- | ------------------------------------- | ------------------------------------------------------- |
+| `GET`    | `/plans/:planId/members`              | List plan members. Members only.                        |
+| `DELETE` | `/plans/:planId/members/:userId`      | Remove member. Owner only.                              |
+| `PATCH`  | `/plans/:planId/members/:userId/role` | Change member role to `EDITOR` or `VIEWER`. Owner only. |
+| `POST`   | `/plans/:planId/leave`                | Leave joined plan. Owner cannot leave own plan.         |
+| `POST`   | `/plans/:planId/invites`              | Create invite link/code. Owner only.                    |
+| `GET`    | `/invites/:code`                      | Preview invite target.                                  |
+| `POST`   | `/invites/:code/join`                 | Join plan from invite.                                  |
 
 ### Social Feed
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/feed` | Cursor-paged list of shared feed plans from self, joined plans, and accepted friends. |
+| Method | Path    | Purpose                                                                               |
+| ------ | ------- | ------------------------------------------------------------------------------------- |
+| `GET`  | `/feed` | Cursor-paged list of shared feed plans from self, joined plans, and accepted friends. |
 
 Feed only returns plans where `isSharedToFeed=true`. Calendar/my-plans should use
 `GET /plans`, not `/feed`.
 
 ### Friends
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/friends` | List current user's friend requests and accepted friendships. |
-| `POST` | `/friends/requests` | Send friend request to `addresseeId`. |
-| `PATCH` | `/friends/requests/:id/accept` | Accept incoming friend request. |
-| `PATCH` | `/friends/requests/:id/reject` | Reject incoming friend request. |
+| Method  | Path                           | Purpose                                                       |
+| ------- | ------------------------------ | ------------------------------------------------------------- |
+| `GET`   | `/friends`                     | List current user's friend requests and accepted friendships. |
+| `POST`  | `/friends/requests`            | Send friend request to `addresseeId`.                         |
+| `PATCH` | `/friends/requests/:id/accept` | Accept incoming friend request.                               |
+| `PATCH` | `/friends/requests/:id/reject` | Reject incoming friend request.                               |
 
 ### Profiles + Search
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/users/search?q=term` | Search users by name, email, or phone. |
-| `GET` | `/users/:userId/profile` | Get safe profile, friend status, and visible shared plans. |
+| Method | Path                     | Purpose                                                    |
+| ------ | ------------------------ | ---------------------------------------------------------- |
+| `GET`  | `/users/search?q=term`   | Search users by name, email, or phone.                     |
+| `GET`  | `/users/:userId/profile` | Get safe profile, friend status, and visible shared plans. |
 
 ### Comments
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/comments` | Cursor-paged list of top-level comments with nested one-level replies, like counts, reply counts, and current-user liked state. |
-| `POST` | `/plans/:planId/comments` | Add text comment, or reply with `parentCommentId`. |
-| `DELETE` | `/plans/:planId/comments/:commentId` | Delete own comment, or owner deletes any comment on own plan. |
-| `POST` | `/plans/:planId/comments/:commentId/likes` | Like a comment or reply. |
-| `DELETE` | `/plans/:planId/comments/:commentId/likes` | Unlike a comment or reply. |
+| Method   | Path                                       | Purpose                                                                                                                         |
+| -------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/plans/:planId/comments`                  | Cursor-paged list of top-level comments with nested one-level replies, like counts, reply counts, and current-user liked state. |
+| `POST`   | `/plans/:planId/comments`                  | Add text comment, or reply with `parentCommentId`.                                                                              |
+| `DELETE` | `/plans/:planId/comments/:commentId`       | Delete own comment, or owner deletes any comment on own plan.                                                                   |
+| `POST`   | `/plans/:planId/comments/:commentId/likes` | Like a comment or reply.                                                                                                        |
+| `DELETE` | `/plans/:planId/comments/:commentId/likes` | Unlike a comment or reply.                                                                                                      |
 
 Replies are one level deep. A reply cannot be replied to.
 
 ### Likes
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/likes` | Get `{ likedByMe, likeCount }` if user can view plan. |
-| `POST` | `/plans/:planId/likes` | Like plan from feed/detail. |
-| `DELETE` | `/plans/:planId/likes` | Remove current user's like. |
+| Method   | Path                   | Purpose                                               |
+| -------- | ---------------------- | ----------------------------------------------------- |
+| `GET`    | `/plans/:planId/likes` | Get `{ likedByMe, likeCount }` if user can view plan. |
+| `POST`   | `/plans/:planId/likes` | Like plan from feed/detail.                           |
+| `DELETE` | `/plans/:planId/likes` | Remove current user's like.                           |
 
 Feed/profile/detail responses include `_count.comments` and `_count.likes`.
 Feed/detail also include filtered `likes`; if array has one row, current user
@@ -359,20 +362,20 @@ liked that plan.
 
 ### Activity + Notifications
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/plans/:planId/activity` | Cursor-paged plan activity timeline if user can view plan. |
-| `GET` | `/notifications` | Cursor-paged list of current user's notifications. |
-| `PATCH` | `/notifications/:notificationId/read` | Mark notification as read. |
-| `GET` | `/notification-preferences` | Get notification settings. |
-| `PATCH` | `/notification-preferences` | Update notification settings. |
-| `POST` | `/device-tokens` | Register FCM/APNs device token for push. |
+| Method  | Path                                  | Purpose                                                    |
+| ------- | ------------------------------------- | ---------------------------------------------------------- |
+| `GET`   | `/plans/:planId/activity`             | Cursor-paged plan activity timeline if user can view plan. |
+| `GET`   | `/notifications`                      | Cursor-paged list of current user's notifications.         |
+| `PATCH` | `/notifications/:notificationId/read` | Mark notification as read.                                 |
+| `GET`   | `/notification-preferences`           | Get notification settings.                                 |
+| `PATCH` | `/notification-preferences`           | Update notification settings.                              |
+| `POST`  | `/device-tokens`                      | Register FCM/APNs device token for push.                   |
 
 ### Uploads
 
-| Method | Path | Purpose |
-|---|---|---|
-| `POST` | `/uploads/r2` | Upload file to Cloudflare R2. |
+| Method | Path           | Purpose                          |
+| ------ | -------------- | -------------------------------- |
+| `POST` | `/uploads/r2`  | Upload file to Cloudflare R2.    |
 | `POST` | `/uploads/iis` | Upload file to local IIS folder. |
 
 Multipart fields:

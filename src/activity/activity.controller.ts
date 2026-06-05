@@ -5,7 +5,7 @@ import {
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
-import { PaginationQueryDto } from '../common/pagination/pagination.dto';
+import { ListActivityQueryDto } from './dto/activity-query.dto';
 import { ListActivityQuery } from './queries/impl/list-activity.query';
 
 @UseGuards(JwtAuthGuard)
@@ -17,10 +17,10 @@ export class ActivityController {
   list(
     @CurrentUser() user: CurrentUserPayload,
     @Param('planId') planId: string,
-    @Query() pagination: PaginationQueryDto,
+    @Query() query: ListActivityQueryDto,
   ) {
     return this.queryBus.execute(
-      new ListActivityQuery(user.sub, planId, pagination),
+      new ListActivityQuery(user.sub, planId, query),
     );
   }
 }

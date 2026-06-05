@@ -39,7 +39,8 @@ export class JoinInviteHandler implements ICommandHandler<JoinInviteCommand> {
         : PlanMemberRole.EDITOR;
 
     const membership = await this.prisma.$transaction(async (tx) => {
-      const createdMembership = await tx.planMember.upsert({
+      const db = tx as unknown as PrismaService;
+      const createdMembership = await db.planMember.upsert({
         where: {
           planId_userId: { planId: invite.planId, userId: command.userId },
         },
@@ -52,7 +53,7 @@ export class JoinInviteHandler implements ICommandHandler<JoinInviteCommand> {
       });
 
       if (invite.inviteeId) {
-        await tx.inviteCode.update({
+        await db.inviteCode.update({
           where: { id: invite.id },
           data: {
             status: InviteStatus.ACCEPTED,

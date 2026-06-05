@@ -15,11 +15,10 @@ import {
   CurrentUserPayload,
 } from '../common/auth/current-user.decorator';
 import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
-import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { CreateNoteCommand } from './commands/impl/create-note.command';
 import { DeleteNoteCommand } from './commands/impl/delete-note.command';
 import { UpdateNoteCommand } from './commands/impl/update-note.command';
-import { NoteDto } from './dto/note.dto';
+import { ListNotesQueryDto, NoteDto } from './dto/note.dto';
 import { ListNotesQuery } from './queries/impl/list-notes.query';
 
 @UseGuards(JwtAuthGuard)
@@ -34,9 +33,9 @@ export class NotesController {
   list(
     @CurrentUser() user: CurrentUserPayload,
     @Param('planId') planId: string,
-    @Query() pagination: PaginationQueryDto,
+    @Query() query: ListNotesQueryDto,
   ) {
-    return this.queryBus.execute(new ListNotesQuery(user.sub, planId, pagination));
+    return this.queryBus.execute(new ListNotesQuery(user.sub, planId, query));
   }
 
   @Post()
@@ -46,7 +45,7 @@ export class NotesController {
     @Body() dto: NoteDto,
   ) {
     return this.commandBus.execute(
-      new CreateNoteCommand(user.sub, planId, dto.content),
+      new CreateNoteCommand(user.sub, planId, dto),
     );
   }
 
@@ -58,7 +57,7 @@ export class NotesController {
     @Body() dto: NoteDto,
   ) {
     return this.commandBus.execute(
-      new UpdateNoteCommand(user.sub, planId, noteId, dto.content),
+      new UpdateNoteCommand(user.sub, planId, noteId, dto),
     );
   }
 

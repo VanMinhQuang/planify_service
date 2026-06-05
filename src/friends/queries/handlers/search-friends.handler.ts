@@ -1,7 +1,8 @@
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs';
-import { safeUserSelect } from '../../../common/dto/user-response.dto';
-import { PrismaService } from '../../../common/prisma/prisma.service';
-import { SearchFriendsQuery } from '../impl/search-friends.query';
+import { Friendship } from "@prisma/client";
+import { IQueryHandler, QueryHandler } from "@nestjs/cqrs";
+import { safeUserSelect } from "../../../common/dto/user-response.dto";
+import { PrismaService } from "../../../common/prisma/prisma.service";
+import { SearchFriendsQuery } from "../impl/search-friends.query";
 
 @QueryHandler(SearchFriendsQuery)
 export class SearchFriendsHandler implements IQueryHandler<SearchFriendsQuery> {
@@ -16,11 +17,15 @@ export class SearchFriendsHandler implements IQueryHandler<SearchFriendsQuery> {
     const users = await this.prisma.user.findMany({
       where: {
         id: { not: query.userId },
-        name: { contains: term, mode: 'insensitive' },
+        OR: [
+          { name: { contains: term, mode: "insensitive" } },
+          { email: { contains: term, mode: "insensitive" } },
+          { phone: { contains: term, mode: "insensitive" } },
+        ],
       },
       select: safeUserSelect,
       take: 20,
-      orderBy: { name: 'asc' },
+      orderBy: { name: "asc" },
     });
 
     const userIds = users.map((user) => user.id);
@@ -35,7 +40,7 @@ export class SearchFriendsHandler implements IQueryHandler<SearchFriendsQuery> {
         })
       : [];
 
-    const friendshipByUserId = new Map(
+    const friendshipByUserId = new Map<string, Friendship>(
       friendships.map((friendship) => [
         friendship.requesterId === query.userId
           ? friendship.addresseeId

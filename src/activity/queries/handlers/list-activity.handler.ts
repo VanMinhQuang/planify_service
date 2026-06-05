@@ -18,17 +18,29 @@ export class ListActivityHandler implements IQueryHandler<ListActivityQuery> {
 
   async execute(query: ListActivityQuery) {
     await this.membership.ensureMember(query.planId, query.userId);
-    const where = { planId: query.planId };
+    const filters = query.query;
+    const createdAt =
+      filters.from || filters.to
+        ? {
+            ...(filters.from ? { gte: new Date(filters.from) } : {}),
+            ...(filters.to ? { lte: new Date(filters.to) } : {}),
+          }
+        : undefined;
+    const where = {
+      planId: query.planId,
+      ...(filters.userId ? { userId: filters.userId } : {}),
+      ...(createdAt ? { createdAt } : {}),
+    };
     const [rows, totalCount] = await Promise.all([
       this.prisma.activity.findMany({
         where,
         include: { user: { select: safeUserSelect } },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: takeForPage(query.pagination),
-        ...cursorArgs(query.pagination),
+        take: takeForPage(filters),
+        ...cursorArgs(filters),
       }),
       this.prisma.activity.count({ where }),
     ]);
-    return paginateCursor(rows, query.pagination.limit, totalCount);
+    return paginateCursor(rows, filters.limit, totalCount);
   }
 }

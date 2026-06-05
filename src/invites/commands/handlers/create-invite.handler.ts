@@ -3,39 +3,46 @@ import {
   ConflictException,
   Logger,
   NotFoundException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs';
-import { PlanMemberRole } from '@prisma/client';
-import { randomBytes } from 'crypto';
-import { MembershipService } from '../../../common/membership/membership.service';
-import { PrismaService } from '../../../common/prisma/prisma.service';
-import { NotificationsService } from '../../../notifications/notifications.service';
-import { CreateInviteCommand } from '../impl/create-invite.command';
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
+import { CommandHandler, ICommandHandler } from "@nestjs/cqrs";
+import { PlanMemberRole } from "@prisma/client";
+import { randomBytes } from "crypto";
+import { MembershipService } from "../../../common/membership/membership.service";
+import { PrismaService } from "../../../common/prisma/prisma.service";
+import { NotificationsService } from "../../../notifications/notifications.service";
+import { CreateInviteCommand } from "../impl/create-invite.command";
 
 @CommandHandler(CreateInviteCommand)
-export class CreateInviteHandler
-  implements ICommandHandler<CreateInviteCommand>
-{
+export class CreateInviteHandler implements ICommandHandler<CreateInviteCommand> {
+  private readonly logger = new Logger(CreateInviteHandler.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly membership: MembershipService,
     private readonly config: ConfigService,
     private readonly notifications: NotificationsService,
-  ) { }
-    private readonly logger = new Logger(NotificationsService.name);
-  
+  ) {}
 
   async execute(command: CreateInviteCommand) {
+    this.logger.log(
+      JSON.stringify({
+        event: "invite.create.start",
+        planId: command.planId,
+        userId: command.userId,
+        inviteeId: command.inviteeId,
+        role: command.role,
+      }),
+    );
     const plan = await this.membership.ensureOwner(
       command.planId,
       command.userId,
     );
     if (command.role === PlanMemberRole.OWNER) {
-      throw new BadRequestException('Invite role cannot be OWNER');
+      throw new BadRequestException("Invite role cannot be OWNER");
     }
     if (command.inviteeId === command.userId) {
-      throw new BadRequestException('You cannot invite yourself');
+      throw new BadRequestException("You cannot invite yourself");
     }
 
     if (command.inviteeId) {
@@ -57,7 +64,7 @@ export class CreateInviteHandler
             where: {
               planId: command.planId,
               inviteeId: command.inviteeId,
-              status: 'PENDING',
+              status: "PENDING",
               OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
             },
             include: this.inviteInclude(),
@@ -69,20 +76,26 @@ export class CreateInviteHandler
         ]);
 
       if (!invitee) {
-        throw new NotFoundException('Invitee not found');
+        throw new NotFoundException("Invitee not found");
       }
       if (existingMember) {
-        throw new ConflictException('User is already a plan member');
+        throw new ConflictException("User is already a plan member");
       }
       if (pendingInvite) {
+        this.logger.log(
+          JSON.stringify({
+            event: "invite.create.reuse_pending",
+            planId: command.planId,
+            inviteId: pendingInvite.id,
+            inviteeId: command.inviteeId,
+          }),
+        );
         return this.withUrl(pendingInvite);
       }
 
-      this.logger.log(`Creating invite for user=${command.inviteeId} plan=${command.planId}`);
-
       const invite = await this.prisma.inviteCode.create({
         data: {
-          code: randomBytes(9).toString('base64url'),
+          code: randomBytes(9).toString("base64url"),
           planId: command.planId,
           createdBy: command.userId,
           inviteeId: command.inviteeId,
@@ -94,17 +107,25 @@ export class CreateInviteHandler
 
       await this.notifications.createPlanInvitation({
         userId: command.inviteeId,
-        actorName: creator?.name ?? 'Someone',
+        actorName: creator?.name ?? "Someone",
         planId: command.planId,
         planTitle: plan.title,
         inviteId: invite.id,
         code: invite.code,
       });
 
+      this.logger.log(
+        JSON.stringify({
+          event: "invite.create.direct_finish",
+          planId: command.planId,
+          inviteId: invite.id,
+          inviteeId: command.inviteeId,
+        }),
+      );
       return this.withUrl(invite);
     }
 
-    const code = randomBytes(9).toString('base64url');
+    const code = randomBytes(9).toString("base64url");
     const invite = await this.prisma.inviteCode.create({
       data: {
         code,
@@ -116,13 +137,20 @@ export class CreateInviteHandler
       include: this.inviteInclude(),
     });
 
+    this.logger.log(
+      JSON.stringify({
+        event: "invite.create.link_finish",
+        planId: command.planId,
+        inviteId: invite.id,
+      }),
+    );
     return this.withUrl(invite);
   }
 
   private withUrl<T extends { code: string }>(invite: T) {
     return {
       ...invite,
-      url: `${this.config.get<string>('APP_DEEP_LINK_BASE')}/${invite.code}`,
+      url: `${this.config.get<string>("APP_DEEP_LINK_BASE")}/${invite.code}`,
     };
   }
 

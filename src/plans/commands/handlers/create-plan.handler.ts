@@ -19,7 +19,8 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
     this.assertDateRange(input.startDate, input.endDate);
 
     const plan = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.plan.create({
+      const db = tx as unknown as PrismaService;
+      const created = await db.plan.create({
         data: {
           title: input.title,
           description: input.description,
@@ -32,7 +33,7 @@ export class CreatePlanHandler implements ICommandHandler<CreatePlanCommand> {
           ownerId: userId,
         },
       });
-      await tx.planMember.create({
+      await db.planMember.create({
         data: { planId: created.id, userId, role: PlanMemberRole.OWNER },
       });
       return created;
