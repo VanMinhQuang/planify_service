@@ -1,0 +1,339 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PlanCategory {
+  TRAVEL
+  EVENT
+  WORK
+  PERSONAL
+}
+
+enum PlanMemberRole {
+  OWNER
+  EDITOR
+  VIEWER
+}
+
+enum PlanVisibility {
+  PRIVATE
+  FRIENDS
+  PUBLIC
+}
+
+enum FriendshipStatus {
+  PENDING
+  ACCEPTED
+  BLOCKED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum UploadedFileKind {
+  AVATAR
+  PLAN_COVER
+}
+
+enum NoteType {
+  GENERAL
+  ITINERARY
+  BOOKING
+  PACKING
+  REMINDER
+  IDEA
+  WARNING
+}
+
+model User {
+  id                      String                  @id @default(uuid())
+  firebaseUid             String?                 @unique @map("firebase_uid")
+  googleSub               String?                 @unique @map("google_sub")
+  name                    String
+  email                   String?                 @unique
+  phone                   String?                 @unique
+  passwordHash            String?                 @map("password_hash")
+  avatarUrl               String?                 @map("avatar_url")
+  refreshTokenHash        String?                 @map("refresh_token_hash")
+  createdAt               DateTime                @default(now()) @map("created_at")
+  updatedAt               DateTime                @updatedAt @map("updated_at")
+  ownedPlans              Plan[]                  @relation("OwnedPlans")
+  memberships             PlanMember[]
+  tasksCreated            Task[]                  @relation("TasksCreated")
+  tasksAssigned           Task[]                  @relation("TasksAssigned")
+  notes                   Note[]
+  notesAssigned           Note[]                  @relation("NotesAssigned")
+  activities              Activity[]
+  deviceTokens            DeviceToken[]
+  notifications           Notification[]
+  notificationPreferences NotificationPreference?
+  uploadedFiles           UploadedFile[]
+  sentFriendRequests      Friendship[]            @relation("FriendshipRequester")
+  receivedFriendRequests  Friendship[]            @relation("FriendshipAddressee")
+  planComments            PlanComment[]
+  planLikes               PlanLike[]
+  planCommentLikes        PlanCommentLike[]
+  createdInviteCodes      InviteCode[]            @relation("InviteCreator")
+  receivedInviteCodes     InviteCode[]            @relation("InviteReceiver")
+
+  @@map("users")
+}
+
+model Plan {
+  id             String         @id @default(uuid())
+  title          String
+  description    String?
+  category       PlanCategory
+  coverImageUrl  String?        @map("cover_image_url")
+  startDate      DateTime       @map("start_date")
+  endDate        DateTime       @map("end_date")
+  ownerId        String         @map("owner_id")
+  owner          User           @relation("OwnedPlans", fields: [ownerId], references: [id], onDelete: Cascade)
+  isArchived     Boolean        @default(false) @map("is_archived")
+  visibility     PlanVisibility @default(PRIVATE)
+  isSharedToFeed Boolean        @default(false) @map("is_shared_to_feed")
+  reminderSentAt DateTime?      @map("reminder_sent_at")
+  deletedAt      DateTime?      @map("deleted_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  members        PlanMember[]
+  tasks          Task[]
+  notes          Note[]
+  activities     Activity[]
+  inviteCodes    InviteCode[]
+  uploadedFiles  UploadedFile[]
+  comments       PlanComment[]
+  likes          PlanLike[]
+
+  @@index([ownerId, startDate])
+  @@index([startDate, id])
+  @@index([startDate, isArchived])
+  @@index([updatedAt, id])
+  @@index([visibility, isSharedToFeed, startDate])
+  @@index([isSharedToFeed, visibility, updatedAt, id])
+  @@map("plans")
+}
+
+model PlanMember {
+  id       String         @id @default(uuid())
+  planId   String         @map("plan_id")
+  userId   String         @map("user_id")
+  role     PlanMemberRole @default(EDITOR)
+  joinedAt DateTime       @default(now()) @map("joined_at")
+  plan     Plan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user     User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@index([userId, planId])
+  @@map("plan_members")
+}
+
+model Task {
+  id           String    @id @default(uuid())
+  planId       String    @map("plan_id")
+  title        String
+  description  String?
+  locationName String?   @map("location_name")
+  locationLat  Float?    @map("location_lat")
+  locationLng  Float?    @map("location_lng")
+  isDone       Boolean   @default(false) @map("is_done")
+  assignedTo   String?   @map("assigned_to")
+  dueDate      DateTime? @map("due_date")
+  createdBy    String    @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  plan         Plan      @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator      User      @relation("TasksCreated", fields: [createdBy], references: [id])
+  assignee     User?     @relation("TasksAssigned", fields: [assignedTo], references: [id])
+  notes        Note[]
+
+  @@index([planId, isDone, createdAt])
+  @@index([planId, isDone, createdAt, id])
+  @@map("tasks")
+}
+
+model Note {
+  id         String   @id @default(uuid())
+  planId     String   @map("plan_id")
+  content    String
+  topic      String?
+  type       NoteType @default(GENERAL)
+  assignedTo String?  @map("assigned_to")
+  taskId     String?  @map("task_id")
+  createdBy  String   @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+  plan       Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator    User     @relation(fields: [createdBy], references: [id])
+  assignee   User?    @relation("NotesAssigned", fields: [assignedTo], references: [id])
+  task       Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([planId, createdAt])
+  @@index([planId, createdAt, id])
+  @@index([planId, type, createdAt, id])
+  @@index([planId, assignedTo, createdAt, id])
+  @@index([planId, taskId, createdAt, id])
+  @@index([planId, createdBy, createdAt, id])
+  @@map("notes")
+}
+
+model Activity {
+  id          String   @id @default(uuid())
+  planId      String   @map("plan_id")
+  action      String
+  userId      String   @map("user_id")
+  targetTitle String?  @map("target_title")
+  createdAt   DateTime @default(now()) @map("created_at")
+  plan        Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
+
+  @@index([planId, createdAt])
+  @@index([planId, createdAt, id])
+  @@map("activities")
+}
+
+model InviteCode {
+  id          String         @id @default(uuid())
+  code        String         @unique
+  planId      String         @map("plan_id")
+  createdBy   String         @map("created_by")
+  inviteeId   String?        @map("invitee_id")
+  role        PlanMemberRole @default(EDITOR)
+  status      InviteStatus   @default(PENDING)
+  expiresAt   DateTime?      @map("expires_at")
+  respondedAt DateTime?      @map("responded_at")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  plan        Plan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  creator     User           @relation("InviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+  invitee     User?          @relation("InviteReceiver", fields: [inviteeId], references: [id], onDelete: Cascade)
+
+  @@index([inviteeId, status, createdAt])
+  @@index([inviteeId, createdAt, id])
+  @@index([createdBy, createdAt])
+  @@map("invite_codes")
+}
+
+model NotificationPreference {
+  id                  String  @id @default(uuid())
+  userId              String  @unique @map("user_id")
+  planReminders       Boolean @default(true) @map("plan_reminders")
+  collaborationAlerts Boolean @default(true) @map("collaboration_alerts")
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+model DeviceToken {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  token     String   @unique
+  platform  String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("device_tokens")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, createdAt, id])
+  @@map("notifications")
+}
+
+model UploadedFile {
+  id         String           @id @default(uuid())
+  userId     String           @map("user_id")
+  planId     String?          @map("plan_id")
+  kind       UploadedFileKind
+  objectPath String           @map("object_path")
+  publicUrl  String           @map("public_url")
+  sizeBytes  Int?             @map("size_bytes")
+  createdAt  DateTime         @default(now()) @map("created_at")
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan       Plan?            @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, kind, createdAt])
+  @@map("uploaded_files")
+}
+
+model Friendship {
+  id          String           @id @default(uuid())
+  requesterId String           @map("requester_id")
+  addresseeId String           @map("addressee_id")
+  status      FriendshipStatus @default(PENDING)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+  requester   User             @relation("FriendshipRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee   User             @relation("FriendshipAddressee", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+  @@index([addresseeId, status])
+  @@index([requesterId, status])
+  @@index([status, updatedAt])
+  @@map("friendships")
+}
+
+model PlanComment {
+  id        String            @id @default(uuid())
+  planId    String            @map("plan_id")
+  userId    String            @map("user_id")
+  parentId  String?           @map("parent_id")
+  content   String
+  createdAt DateTime          @default(now()) @map("created_at")
+  updatedAt DateTime          @updatedAt @map("updated_at")
+  plan      Plan              @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent    PlanComment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   PlanComment[]     @relation("CommentReplies")
+  likes     PlanCommentLike[]
+
+  @@index([planId, createdAt])
+  @@index([planId, createdAt, id])
+  @@index([planId, parentId, createdAt])
+  @@index([planId, parentId, createdAt, id])
+  @@map("plan_comments")
+}
+
+model PlanCommentLike {
+  id        String      @id @default(uuid())
+  commentId String      @map("comment_id")
+  userId    String      @map("user_id")
+  createdAt DateTime    @default(now()) @map("created_at")
+  comment   PlanComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([userId, createdAt])
+  @@map("plan_comment_likes")
+}
+
+model PlanLike {
+  id        String   @id @default(uuid())
+  planId    String   @map("plan_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, userId])
+  @@index([userId, createdAt])
+  @@map("plan_likes")
+}
